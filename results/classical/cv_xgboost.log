@@ -1,0 +1,23 @@
+fold 0: train (22234, 46657), val (5558, 46657)
+fold 1: train (22235, 45193), val (5557, 45193)
+fold 2: train (22229, 44489), val (5563, 44489)
+fold 3: train (22235, 43534), val (5557, 43534)
+fold 4: train (22235, 44777), val (5557, 44777)
+xgboost  weighted  {'max_depth': 4, 'n_estimators': 100}         F1 0.5322 ± 0.0253
+xgboost  weighted  {'max_depth': 4, 'n_estimators': 200}         F1 0.5832 ± 0.0218
+xgboost  weighted  {'max_depth': 4, 'n_estimators': 400}         F1 0.6224 ± 0.0196
+xgboost  weighted  {'max_depth': 8, 'n_estimators': 100}         F1 0.6327 ± 0.0232
+xgboost  weighted  {'max_depth': 8, 'n_estimators': 200}         F1 0.6466 ± 0.0219
+xgboost  weighted  {'max_depth': 8, 'n_estimators': 400}         F1 0.6601 ± 0.0250
+xgboost  down1     {'max_depth': 4, 'n_estimators': 100}         F1 0.5851 ± 0.0219
+xgboost  down1     {'max_depth': 4, 'n_estimators': 200}         F1 0.6047 ± 0.0211
+xgboost  down1     {'max_depth': 4, 'n_estimators': 400}         F1 0.6002 ± 0.0291
+xgboost  down1     {'max_depth': 8, 'n_estimators': 100}         F1 0.6116 ± 0.0207
+xgboost  down1     {'max_depth': 8, 'n_estimators': 200}         F1 0.6132 ± 0.0238
+xgboost  down1     {'max_depth': 8, 'n_estimators': 400}         F1 0.6162 ± 0.0238
+xgboost  down2     {'max_depth': 4, 'n_estimators': 100}         F1 0.6115 ± 0.0167
+xgboost  down2     {'max_depth': 4, 'n_estimators': 200}         F1 0.6220 ± 0.0244
+xgboost  down2     {'max_depth': 4, 'n_estimators': 400}         F1 0.6247 ± 0.0255
+xgboost  down2     {'max_depth': 8, 'n_estimators': 100}         F1 0.6416 ± 0.0146
+xgboost  down2     {'max_depth': 8, 'n_estimators': 200}         F1 0.6456 ± 0.0191
+xgboost  down2     {'max_depth': 8, 'n_estimators': 400}         F1 0.6433 ± 0.0268
