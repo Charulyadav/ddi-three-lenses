@@ -16,7 +16,7 @@ Example: `preds/transformer_bioclinical-modernbert_seed1.csv`
 | `run_id` | string | Short run name, lowercase, no spaces (e.g., `logreg_weighted`, `bioclinical-modernbert_seed1`, `zeroshot_gpt`) |
 
 **Allowed labels (lowercase, exact spelling):** `mechanism`, `effect`, `advise`, `int`, `negative`
-[TO CONFIRM with Pavani: label spellings and instance ID scheme]
+Confirmed by Pavani: label spelling as above. Instance IDs are the official DDI 2013 pair IDs, `DDI-{DrugBank|MedLine}.d{doc}.s{sentence}.p{pair}` (see `data/processed/README.md`).
 
 **Rules:**
 - One row per test instance. No missing or duplicate `instance_id`s.

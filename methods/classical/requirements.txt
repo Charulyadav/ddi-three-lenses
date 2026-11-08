@@ -1,0 +1,9 @@
+numpy==1.26.4
+scipy
+scikit-learn==1.9.1
+xgboost==3.4.1
+spacy==3.7.5
+scispacy==0.6.2
+click
+typer<0.10
+https://s3-us-west-2.amazonaws.com/ai2-s2-scispacy/releases/v0.5.4/en_core_sci_sm-0.5.4.tar.gz

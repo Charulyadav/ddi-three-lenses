@@ -1,0 +1,32 @@
+{
+  "train": {
+    "documents": 624,
+    "instances": 27792,
+    "mechanism": 1319,
+    "effect": 1687,
+    "advise": 826,
+    "int": 189,
+    "negative": 23771,
+    "positive": 4021,
+    "by_source": {
+      "DrugBank": 26005,
+      "MedLine": 1787
+    },
+    "bigbio_relations": 4021
+  },
+  "test": {
+    "documents": 191,
+    "instances": 5716,
+    "mechanism": 302,
+    "effect": 360,
+    "advise": 221,
+    "int": 96,
+    "negative": 4737,
+    "positive": 979,
+    "by_source": {
+      "DrugBank": 5265,
+      "MedLine": 451
+    },
+    "bigbio_relations": 979
+  }
+}
