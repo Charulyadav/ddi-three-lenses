@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Secrets (LLM API keys)
+.env
+*.key
+
+# Models and training outputs (too large for git)
+checkpoints/
+outputs/
+runs/
+wandb/
+*.pt
+*.bin
+*.safetensors
+*.ckpt
+
+# OS
+.DS_Store
+__MACOSX/
