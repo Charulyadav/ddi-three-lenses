@@ -1,0 +1,27 @@
+{
+  "logreg": {
+    "strategy": "weighted",
+    "params": {
+      "C": 30
+    },
+    "cv_f1_mean": 0.6358,
+    "cv_f1_std": 0.0219
+  },
+  "linsvm": {
+    "strategy": "weighted",
+    "params": {
+      "C": 0.3
+    },
+    "cv_f1_mean": 0.645,
+    "cv_f1_std": 0.0236
+  },
+  "xgboost": {
+    "strategy": "weighted",
+    "params": {
+      "max_depth": 8,
+      "n_estimators": 800
+    },
+    "cv_f1_mean": 0.6632,
+    "cv_f1_std": 0.0257
+  }
+}

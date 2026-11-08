@@ -1,0 +1,26 @@
+{
+  "logreg": {
+    "run_id": "logreg_weighted",
+    "feature_extraction_sec": 2.4,
+    "train_sec": 16.4,
+    "predict_sec": 0.0,
+    "n_train_rows": 27792,
+    "n_features": 52333
+  },
+  "linsvm": {
+    "run_id": "linsvm_weighted",
+    "feature_extraction_sec": 2.4,
+    "train_sec": 6.6,
+    "predict_sec": 0.0,
+    "n_train_rows": 27792,
+    "n_features": 52333
+  },
+  "xgboost": {
+    "run_id": "xgboost_weighted",
+    "feature_extraction_sec": 2.4,
+    "train_sec": 384.2,
+    "predict_sec": 0.25,
+    "n_train_rows": 27792,
+    "n_features": 52333
+  }
+}
