@@ -1,0 +1,11 @@
+instance_id,gold,pred,method,run_id,valid,seconds
+ex_01,mechanism,mechanism,llm_zero_shot,1,1,1.14
+ex_02,effect,effect,llm_zero_shot,1,1,1.33
+ex_03,negative,advise,llm_zero_shot,1,1,0.76
+ex_04,advise,advise,llm_zero_shot,1,1,0.91
+ex_05,effect,effect,llm_zero_shot,1,1,1.02
+ex_06,negative,negative,llm_zero_shot,1,1,0.88
+ex_07,int,negative,llm_zero_shot,1,0,1.47
+ex_08,negative,negative,llm_zero_shot,1,1,0.69
+ex_09,mechanism,effect,llm_zero_shot,1,1,1.21
+ex_10,negative,negative,llm_zero_shot,1,1,0.83
