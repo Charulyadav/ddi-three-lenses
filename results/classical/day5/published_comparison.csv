@@ -4,7 +4,7 @@ WBI (Thomas et al. 2013),SVM ensemble (2nd in Task 9.2),0.609,Kim et al. 2015 ab
 UTurku (Bjorne et al. 2013),TEES SVM,~0.59,UTurku system paper (59% on DDI extraction),approx.
 Kim et al. 2015,linear SVM with rich features,0.670,J Biomed Inform 55:38-47,yes
 Liu et al. 2016,CNN,0.6975,Comput Math Methods Med 2016:6918381,yes
-PubMedBERT (Gu et al. 2021),fine-tuned biomedical BERT (BLURB),0.8236,BLURB table; check the original paper before quoting,partly
+PubMedBERT (Gu et al. 2021),fine-tuned biomedical BERT (BLURB; PubMed abstracts only),0.8236,"ACM Trans. Comput. Healthcare 2021 (arXiv 2007.15779), Table 6; micro F1 on the same 5,716-pair test set",yes
 This work: Logistic Regression,TF-IDF + dependency path + trigger features,0.648,results/master_results.csv,
 This work: Linear SVM,same features,0.665,results/master_results.csv,
 This work: XGBoost,same features,0.671,results/master_results.csv,

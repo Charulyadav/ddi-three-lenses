@@ -129,7 +129,7 @@ The curve rises steeply up to 50% and then flattens: doubling from 50% to 100% a
 | FBK-irst (2013 winner) | hybrid kernel SVM | 0.651 |
 | Kim et al. 2015 | linear SVM, rich features | 0.670 |
 | Liu et al. 2016 | CNN | 0.698 |
-| PubMedBERT (BLURB) | fine-tuned biomedical BERT | ~0.82 (check before quoting) |
+| PubMedBERT (Gu et al. 2021, Table 6) | fine-tuned biomedical BERT | 0.824 |
 | **This work: Linear SVM / XGBoost** | TF-IDF + dependency path + triggers | **0.665 / 0.671** |
 
 Our classical models beat the 2013 challenge winner and match the best published feature-based system (Kim et al. 2015). They are about 3 points below the first CNN and about 15 points below fine-tuned biomedical transformers. Training takes 7 s (Linear SVM) to 6.4 min (XGBoost) on a CPU. Note that some published systems filter candidate pairs with rules before classifying; we classify every pair.
