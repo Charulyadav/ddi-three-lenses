@@ -1,0 +1,12 @@
+{
+  "long_sentence_cutoff_tokens": 57,
+  "positives_wrong_in_all_3": 243,
+  "test_positives": 979,
+  "no_dep_path_pairs": 159,
+  "no_dep_path_positive_pairs": 0,
+  "no_dep_path_false_positives": {
+    "logreg": 0,
+    "linsvm": 0,
+    "xgboost": 0
+  }
+}

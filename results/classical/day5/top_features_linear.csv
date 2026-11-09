@@ -1,0 +1,121 @@
+model,label,rank,group,feature,weight
+logreg,mechanism,1,dep_path,drug0 <nsubj delay,7.0798
+logreg,mechanism,2,between_tfidf,drug0 contain,5.8297
+logreg,mechanism,3,sent_tfidf,%,4.1449
+logreg,mechanism,4,trigger_neg,mechanism_sent_count,3.9174
+logreg,mechanism,5,sent_tfidf,drug0 toxicity,3.8645
+logreg,mechanism,6,sent_tfidf,drug0 :,3.6792
+logreg,mechanism,7,sent_tfidf,drug0 containing,3.6504
+logreg,mechanism,8,dep_path,>dobj,3.5971
+logreg,mechanism,9,between_tfidf,decrease,3.5085
+logreg,mechanism,10,sent_tfidf,of drug1,3.3099
+logreg,mechanism,11,between_tfidf,concentration include,3.053
+logreg,mechanism,12,sent_tfidf,drug2 resulted,2.9476
+logreg,mechanism,13,sent_tfidf,in,2.9195
+logreg,mechanism,14,dep_path,<nsubj,2.8126
+logreg,mechanism,15,between_tfidf,product,2.8051
+logreg,effect,1,sent_tfidf,drug1 may,4.9671
+logreg,effect,2,sent_tfidf,drug0 :,4.7011
+logreg,effect,3,sent_tfidf,drug2 enhances,3.5957
+logreg,effect,4,sent_tfidf,may,3.3323
+logreg,effect,5,sent_tfidf,when drug1,3.2328
+logreg,effect,6,sent_tfidf,synergism,3.2051
+logreg,effect,7,sent_tfidf,increased,3.2049
+logreg,effect,8,sent_tfidf,rhabdomyolysis,3.197
+logreg,effect,9,sent_tfidf,drug1 are,3.1249
+logreg,effect,10,sent_tfidf,antagonism,3.0498
+logreg,effect,11,dep_path,<nsubj,3.0321
+logreg,effect,12,between_tfidf,can,3.0316
+logreg,effect,13,sent_tfidf,synergism between,2.9871
+logreg,effect,14,sent_tfidf,drug0 alone,2.9844
+logreg,effect,15,between_tfidf,"drug0 ,",2.9669
+logreg,advise,1,sent_tfidf,drug2 is,4.7746
+logreg,advise,2,trigger_neg,advise_sent_count,4.7093
+logreg,advise,3,between_tfidf,certain,4.4185
+logreg,advise,4,sent_tfidf,is,3.8484
+logreg,advise,5,sent_tfidf,drug1 should,3.8304
+logreg,advise,6,dep_path,drug1 <dobj,3.8107
+logreg,advise,7,sent_tfidf,dose,3.5317
+logreg,advise,8,dep_path,<dobj,3.0913
+logreg,advise,9,sent_tfidf,should,3.0417
+logreg,advise,10,sent_tfidf,advisable,3.0113
+logreg,advise,11,between_tfidf,care,2.9861
+logreg,advise,12,between_tfidf,drug0 :,2.965
+logreg,advise,13,sent_tfidf,because,2.9369
+logreg,advise,14,dep_path,drug0 <nmod coadministere,2.9283
+logreg,advise,15,sent_tfidf,because drug0,2.9053
+logreg,int,1,sent_tfidf,interaction,5.1261
+logreg,int,2,sent_tfidf,interaction of,5.0618
+logreg,int,3,dep_path,drug1 <nmod alter,3.8165
+logreg,int,4,dep_path,<nsubj interact,3.4506
+logreg,int,5,dep_path,drug1 <nmod interaction,3.3653
+logreg,int,6,between_tfidf,and oral,3.2431
+logreg,int,7,dep_path,interact,3.1964
+logreg,int,8,dep_path,<nsubj,2.891
+logreg,int,9,trigger_neg,int_sent_count,2.7797
+logreg,int,10,between_tfidf,interaction,2.7732
+logreg,int,11,dep_path,interact >dep,2.6588
+logreg,int,12,sent_tfidf,between drug1,2.6365
+logreg,int,13,sent_tfidf,is not,2.6274
+logreg,int,14,dep_path,drug0 <nsubj interact,2.5921
+logreg,int,15,between_tfidf,supplement and,2.5538
+linsvm,mechanism,1,dep_path,drug0 <nsubj delay,1.8705
+linsvm,mechanism,2,sent_tfidf,drug0 :,1.7588
+linsvm,mechanism,3,sent_tfidf,of drug1,1.5687
+linsvm,mechanism,4,between_tfidf,drug0 contain,1.416
+linsvm,mechanism,5,dep_path,<nsubj,1.227
+linsvm,mechanism,6,dep_path,>dobj,1.2126
+linsvm,mechanism,7,between_tfidf,decrease,1.1019
+linsvm,mechanism,8,between_tfidf,concentration include,1.0911
+linsvm,mechanism,9,sent_tfidf,%,1.0648
+linsvm,mechanism,10,sent_tfidf,drug0 containing,0.9863
+linsvm,mechanism,11,dep_path,<conj drug0 <nsubj,0.9558
+linsvm,mechanism,12,between_tfidf,drug0 ),0.942
+linsvm,mechanism,13,sent_tfidf,drug2 resulted,0.9217
+linsvm,mechanism,14,between_tfidf,and drug0,0.9067
+linsvm,mechanism,15,between_tfidf,product,0.8909
+linsvm,effect,1,sent_tfidf,drug0 :,1.8958
+linsvm,effect,2,dep_path,<nsubj,1.3727
+linsvm,effect,3,sent_tfidf,drug1 may,1.3399
+linsvm,effect,4,sent_tfidf,drug2 enhances,1.166
+linsvm,effect,5,sent_tfidf,when drug1,1.142
+linsvm,effect,6,sent_tfidf,drug0 alone,1.1287
+linsvm,effect,7,between_tfidf,can,1.0879
+linsvm,effect,8,sent_tfidf,of drug1,1.0735
+linsvm,effect,9,sent_tfidf,drug2 may,1.0519
+linsvm,effect,10,sent_tfidf,synergism,1.0175
+linsvm,effect,11,sent_tfidf,may,1.0091
+linsvm,effect,12,between_tfidf,or drug0,0.9866
+linsvm,effect,13,between_tfidf,administration with,0.981
+linsvm,effect,14,sent_tfidf,drug0 -,0.9321
+linsvm,effect,15,between_tfidf,drug0 (,0.9223
+linsvm,advise,1,between_tfidf,certain,1.2365
+linsvm,advise,2,dep_path,drug0 <nmod coadministere,1.1846
+linsvm,advise,3,trigger_neg,advise_sent_count,1.1083
+linsvm,advise,4,sent_tfidf,drug2 is,1.1079
+linsvm,advise,5,between_tfidf,and,1.1066
+linsvm,advise,6,sent_tfidf,drug1 should,1.0963
+linsvm,advise,7,dep_path,drug1 <dobj,0.975
+linsvm,advise,8,dep_path,<compound drug0 <nmod,0.9556
+linsvm,advise,9,sent_tfidf,dose,0.9312
+linsvm,advise,10,sent_tfidf,is,0.9145
+linsvm,advise,11,dep_path,<nsubjpass,0.8784
+linsvm,advise,12,between_tfidf,care,0.8489
+linsvm,advise,13,dep_path,>nmod drug0,0.827
+linsvm,advise,14,sent_tfidf,drug1 with,0.8133
+linsvm,advise,15,between_tfidf,drug0 (,0.8126
+linsvm,int,1,sent_tfidf,interaction of,1.4712
+linsvm,int,2,sent_tfidf,interaction,1.401
+linsvm,int,3,sent_tfidf,between drug1,0.9724
+linsvm,int,4,dep_path,<nsubj interact,0.9669
+linsvm,int,5,sent_tfidf,is not,0.8194
+linsvm,int,6,dep_path,<nsubj interact >dep,0.7545
+linsvm,int,7,dep_path,<nsubj,0.751
+linsvm,int,8,sent_tfidf,expected for,0.7463
+linsvm,int,9,sent_tfidf,interaction observed,0.7463
+linsvm,int,10,dep_path,drug1 <nmod interaction,0.7342
+linsvm,int,11,dep_path,drug1 <nmod alter,0.72
+linsvm,int,12,dep_path,interact >dep,0.706
+linsvm,int,13,between_tfidf,interaction for,0.7031
+linsvm,int,14,sent_tfidf,interaction between,0.6945
+linsvm,int,15,between_tfidf,and oral,0.6838

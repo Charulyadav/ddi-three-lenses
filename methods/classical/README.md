@@ -71,3 +71,65 @@ Scored with `python eval/evaluate.py preds/classical_{logreg,linsvm,xgboost}_wei
 | 100% | 27,792 | 0.670 | 0.665 |
 
 The curve rises steeply up to 50% and then flattens: doubling from 50% to 100% adds only 1–1.5 points. More training data alone would not close much of the gap to transformer models, so better features or representations would matter more.
+
+## Day 5: analysis
+
+`.venv/bin/python methods/classical/day5.py` (features, bootstrap, errors) and `methods/classical/day5_figures.py`. These use the final Day 3 models, with no retraining. Outputs are in `results/classical/day5/`. Metrics come from `eval/evaluate.py`, and the bootstrap code (`stats.py`) reproduces its micro F1 exactly.
+
+### Confidence intervals and significance (2,000 bootstrap resamples)
+
+| Model | Test micro F1 | 95% CI (pairs) | 95% CI (documents) |
+|---|---|---|---|
+| XGBoost | 0.671 | [0.642, 0.696] | [0.604, 0.728] |
+| Linear SVM | 0.665 | [0.639, 0.691] | [0.603, 0.721] |
+| Logistic Regression | 0.648 | [0.621, 0.674] | [0.586, 0.704] |
+
+| Comparison | F1 difference | p (pairs) | p (documents) |
+|---|---|---|---|
+| XGBoost vs Linear SVM | +0.005 | 0.65 | 0.81 |
+| XGBoost vs Logistic Regression | +0.022 | 0.05 | 0.33 |
+| Linear SVM vs Logistic Regression | +0.017 | **0.005** | **0.012** |
+
+- XGBoost and Linear SVM are **statistically tied**. Linear SVM is reliably better than Logistic Regression. XGBoost vs Logistic Regression is borderline and not significant once documents are resampled.
+- Resampling whole documents roughly doubles the interval width, because pairs from the same sentence are correlated. The master table uses the pair-level CI.
+
+### What the models learn (`figures/top_features_logreg.png`, `top_features_*.csv`)
+
+- **mechanism**: pharmacokinetic cues (`decrease`, `%`, `contain`, the mechanism trigger count, a direct-object path)
+- **effect**: hedged clinical outcomes (`drug1 may`, `enhances`, `synergism`, `antagonism`, `rhabdomyolysis`, `when drug1`)
+- **advise**: modal and recommendation words (`should`, `advisable`, `dose`, the advise trigger count, `certain`)
+- **int**: the word *interaction* or *interact* itself, on the dependency path or in the sentence
+- XGBoost draws 39% of its total gain from sentence TF-IDF and 31% from the 15 trigger and negation counts. So the hand-made triggers are used heavily, even though removing them does not hurt (Day 4), because the TF-IDF features carry the same words.
+- **Dataset quirks the models pick up.** The top mechanism feature (`drug0 <nsubj delay`) comes from one long sentence that yields 11 mechanism pairs. `drug0 :` is a DrugBank formatting pattern ("Drug: ..."). Pair-level training lets one sentence with many drugs dominate a rare feature.
+
+### Error analysis (`error_subsets.csv`, `confusions_xgboost.csv`, `error_examples.md`, `errors_xgboost.csv`)
+
+| Test subset | Pairs | Positive pairs | XGBoost F1 | Linear SVM F1 |
+|---|---|---|---|---|
+| all | 5,716 | 979 | 0.670 | 0.665 |
+| negation in sentence | 1,512 | 137 | 0.560 | 0.520 |
+| no negation | 4,204 | 842 | 0.688 | 0.685 |
+| ≥ 2 other drugs in sentence | 4,714 | 597 | 0.615 | 0.613 |
+| no other drugs | 334 | 178 | 0.797 | 0.795 |
+| long sentence (> 57 tokens, top 25%) | 1,366 | 90 | 0.490 | 0.606 |
+| drugs far apart (> 10 tokens between) | 2,445 | 394 | 0.581 | 0.551 |
+| DrugBank | 5,265 | 884 | 0.695 | 0.683 |
+| MedLine | 451 | 95 | 0.432 | 0.492 |
+
+- **Most errors are detection errors, not type errors.** Top XGBoost errors: effect→negative 104, mechanism→negative 86, negative→mechanism 69, negative→effect 64, negative→advise 59. The one big type confusion is **int→effect (38 of 96 `int` pairs)**, since both are often worded as "X interacts with / enhances Y".
+- Performance drops sharply with negation, several other drugs, long sentences, distant drugs, and on MedLine abstracts (less formulaic than DrugBank labels).
+- **243 of the 979 test interactions are missed or mistyped by all three models**, a hard core for the Day 6 cross-method comparison.
+- All 159 test pairs with no dependency path are negative, and none of the models predicts an interaction for them.
+
+### Comparison with published DDI 2013 systems (`published_comparison.csv`)
+
+| System | Approach | micro F1 |
+|---|---|---|
+| WBI (2013, 2nd) | SVM ensemble | 0.609 |
+| FBK-irst (2013 winner) | hybrid kernel SVM | 0.651 |
+| Kim et al. 2015 | linear SVM, rich features | 0.670 |
+| Liu et al. 2016 | CNN | 0.698 |
+| PubMedBERT (BLURB) | fine-tuned biomedical BERT | ~0.82 (check before quoting) |
+| **This work: Linear SVM / XGBoost** | TF-IDF + dependency path + triggers | **0.665 / 0.671** |
+
+Our classical models beat the 2013 challenge winner and match the best published feature-based system (Kim et al. 2015). They are about 3 points below the first CNN and about 15 points below fine-tuned biomedical transformers. Training takes 7 s (Linear SVM) to 6.4 min (XGBoost) on a CPU. Note that some published systems filter candidate pairs with rules before classifying; we classify every pair.

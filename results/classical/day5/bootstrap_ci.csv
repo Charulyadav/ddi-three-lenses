@@ -1,0 +1,4 @@
+run_id,micro_f1,ci_low,ci_high,doc_ci_low,doc_ci_high
+logreg_weighted,0.6481,0.621,0.6737,0.5864,0.7035
+linsvm_weighted,0.6653,0.6387,0.6911,0.6028,0.7209
+xgboost_weighted,0.6705,0.6421,0.696,0.604,0.7284

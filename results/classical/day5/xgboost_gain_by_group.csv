@@ -1,0 +1,6 @@
+group,share_of_total_gain,features_used
+sent_tfidf,0.3883,1885
+trigger_neg,0.3098,15
+dep_path,0.176,626
+between_tfidf,0.1116,557
+dist_count,0.0142,12
