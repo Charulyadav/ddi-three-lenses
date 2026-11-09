@@ -1,0 +1,11 @@
+instance_id,label
+DDI-DrugBank.d1.s0.p0,mechanism
+DDI-DrugBank.d1.s0.p1,effect
+DDI-DrugBank.d1.s1.p0,negative
+DDI-DrugBank.d2.s0.p0,advise
+DDI-DrugBank.d2.s0.p1,effect
+DDI-DrugBank.d2.s0.p2,negative
+DDI-MedLine.d5.s0.p0,int
+DDI-MedLine.d5.s1.p0,negative
+DDI-MedLine.d5.s1.p1,mechanism
+DDI-MedLine.d5.s2.p0,negative
