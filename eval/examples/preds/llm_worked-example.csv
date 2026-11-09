@@ -1,0 +1,11 @@
+instance_id,gold,pred,method,run_id
+DDI-DrugBank.d1.s0.p0,mechanism,mechanism,llm,worked-example
+DDI-DrugBank.d1.s0.p1,effect,effect,llm,worked-example
+DDI-DrugBank.d1.s1.p0,negative,negative,llm,worked-example
+DDI-DrugBank.d2.s0.p0,advise,advise,llm,worked-example
+DDI-DrugBank.d2.s0.p1,effect,mechanism,llm,worked-example
+DDI-DrugBank.d2.s0.p2,negative,effect,llm,worked-example
+DDI-MedLine.d5.s0.p0,int,negative,llm,worked-example
+DDI-MedLine.d5.s1.p0,negative,advise,llm,worked-example
+DDI-MedLine.d5.s1.p1,mechanism,mechanism,llm,worked-example
+DDI-MedLine.d5.s2.p0,negative,negative,llm,worked-example
