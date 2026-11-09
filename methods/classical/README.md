@@ -30,3 +30,13 @@ CV F1 is used only to pick settings. All reported test numbers come from the sha
 | XGBoost | class weighting, depth 8, 800 trees | 0.663 ± 0.026 | 384 s |
 
 Class weighting beat downsampling for all three models (downsampling 2:1 came second, 1:1 last).
+
+## Test results (shared `eval/evaluate.py`)
+
+Scored with `python eval/evaluate.py preds/classical_{logreg,linsvm,xgboost}_weighted.csv --out results/classical/eval --plots`. Per-label tables and confusion matrices are in `results/classical/eval/`. The rows are also in `results/master_results.csv`.
+
+| Model | P | R | micro F1 | mechanism | effect | advise | int |
+|---|---|---|---|---|---|---|---|
+| XGBoost | 0.692 | 0.651 | **0.671** | 0.689 | 0.660 | 0.717 | 0.489 |
+| Linear SVM | 0.682 | 0.650 | 0.665 | 0.670 | 0.664 | 0.719 | 0.493 |
+| Logistic Regression | 0.653 | 0.644 | 0.648 | 0.658 | 0.633 | 0.726 | 0.468 |

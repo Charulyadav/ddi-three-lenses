@@ -1,0 +1,47 @@
+[
+  {
+    "method": "classical",
+    "run_id": "linsvm_weighted",
+    "n_instances": 5716,
+    "micro_precision": 0.6816720257234726,
+    "micro_recall": 0.6496424923391215,
+    "micro_f1": 0.6652719665271967,
+    "tp": 636,
+    "fp": 297,
+    "fn": 343,
+    "f1_mechanism": 0.67008547008547,
+    "f1_effect": 0.6639784946236559,
+    "f1_advise": 0.7185354691075515,
+    "f1_int": 0.4931506849315068
+  },
+  {
+    "method": "classical",
+    "run_id": "logreg_weighted",
+    "n_instances": 5716,
+    "micro_precision": 0.6528497409326425,
+    "micro_recall": 0.6435137895812053,
+    "micro_f1": 0.6481481481481481,
+    "tp": 630,
+    "fp": 335,
+    "fn": 349,
+    "f1_mechanism": 0.657672849915683,
+    "f1_effect": 0.633112582781457,
+    "f1_advise": 0.726027397260274,
+    "f1_int": 0.46835443037974683
+  },
+  {
+    "method": "classical",
+    "run_id": "xgboost_weighted",
+    "n_instances": 5716,
+    "micro_precision": 0.6916395222584147,
+    "micro_recall": 0.6506639427987743,
+    "micro_f1": 0.6705263157894736,
+    "tp": 637,
+    "fp": 284,
+    "fn": 342,
+    "f1_mechanism": 0.6890756302521008,
+    "f1_effect": 0.6600284495021337,
+    "f1_advise": 0.7170626349892009,
+    "f1_int": 0.4892086330935252
+  }
+]

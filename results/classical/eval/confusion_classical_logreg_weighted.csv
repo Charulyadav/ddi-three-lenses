@@ -1,0 +1,6 @@
+,pred_mechanism,pred_effect,pred_advise,pred_int,pred_negative
+gold_mechanism,195,7,8,7,85
+gold_effect,6,239,6,2,107
+gold_advise,1,1,159,2,58
+gold_int,0,42,0,37,17
+gold_negative,89,106,44,14,4484
