@@ -1,0 +1,35 @@
+Linear SVM CV ablation done
+linsvm   full               test F1 0.6653 (+0.0000)  CV 0.645
+linsvm   no-sent_tfidf      test F1 0.6173 (-0.0480)  CV 0.59
+linsvm   no-between_tfidf   test F1 0.6446 (-0.0206)  CV 0.6435
+linsvm   no-dep_path        test F1 0.6451 (-0.0202)  CV 0.6238
+linsvm   no-trigger_neg     test F1 0.6674 (+0.0021)  CV 0.6409
+linsvm   no-dist_count      test F1 0.6636 (-0.0017)  CV 0.6503
+xgboost  full               test F1 0.6705 (+0.0000)
+xgboost  no-sent_tfidf      test F1 0.6363 (-0.0342)
+xgboost  no-between_tfidf   test F1 0.6667 (-0.0039)
+xgboost  no-dep_path        test F1 0.6670 (-0.0035)
+xgboost  no-trigger_neg     test F1 0.6796 (+0.0091)
+xgboost  no-dist_count      test F1 0.6930 (+0.0225)
+wrote /Users/pavanijain/Desktop/NLP Project/ddi-three-lenses/results/classical/ablation.csv
+linsvm    10% seed 1  n= 2780  test F1 0.5565
+linsvm    10% seed 2  n= 2780  test F1 0.5523
+linsvm    10% seed 3  n= 2780  test F1 0.5478
+linsvm    25% seed 1  n= 6948  test F1 0.6331
+linsvm    25% seed 2  n= 6948  test F1 0.5983
+linsvm    25% seed 3  n= 6948  test F1 0.6316
+linsvm    50% seed 1  n=13897  test F1 0.6567
+linsvm    50% seed 2  n=13897  test F1 0.6418
+linsvm    50% seed 3  n=13897  test F1 0.6495
+linsvm   100% seed -  n=27792  test F1 0.6653
+xgboost   10% seed 1  n= 2780  test F1 0.5846
+xgboost   10% seed 2  n= 2780  test F1 0.5422
+xgboost   10% seed 3  n= 2780  test F1 0.5778
+xgboost   25% seed 1  n= 6948  test F1 0.6404
+xgboost   25% seed 2  n= 6948  test F1 0.6085
+xgboost   25% seed 3  n= 6948  test F1 0.6142
+xgboost   50% seed 1  n=13897  test F1 0.6717
+xgboost   50% seed 2  n=13897  test F1 0.6446
+xgboost   50% seed 3  n=13897  test F1 0.6623
+xgboost  100% seed -  n=27792  test F1 0.6705
+wrote /Users/pavanijain/Desktop/NLP Project/ddi-three-lenses/results/classical/learning_curve.csv
