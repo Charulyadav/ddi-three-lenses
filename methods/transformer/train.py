@@ -1,0 +1,251 @@
+"""Fine-tune a transformer encoder for DDI pair classification and write team-format predictions.
+
+Classification uses the concatenated embeddings at the two start tokens:
+[E1] and [E2] in markers mode, DRUG1 and DRUG2 in placeholder mode.
+
+Example (quick pipeline check, Day 2):
+  python methods/transformer/train.py --model bioclinical-modernbert --input markers \
+      --epochs 1 --max_train 2000 --tag smoke
+"""
+import argparse
+import copy
+import csv
+import json
+import os
+import random
+import sys
+import time
+
+import numpy as np
+import torch
+import torch.nn as nn
+from sklearn.metrics import precision_recall_fscore_support
+from torch.utils.data import DataLoader
+from transformers import AutoModel, AutoTokenizer, get_linear_schedule_with_warmup
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from data import (L2I, LABELS, MARKERS, PLACEHOLDERS, POSITIVE, build_text, find_file,  # noqa: E402
+                  read_jsonl, sample_documents, select, split_train_val)
+
+MODELS = {
+    "bert": "bert-base-cased",
+    "biobert": "dmis-lab/biobert-base-cased-v1.2",
+    "modernbert": "answerdotai/ModernBERT-base",
+    "bioclinical-modernbert": "thomas-sounack/BioClinical-ModernBERT-base",
+}
+POS_IDS = [L2I[l] for l in POSITIVE]
+
+
+def set_seed(seed):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+
+
+def encode(insts, tok, mode, max_len):
+    start1, start2 = ("[E1]", "[E2]") if mode == "markers" else ("DRUG1", "DRUG2")
+    id1, id2 = tok.convert_tokens_to_ids(start1), tok.convert_tokens_to_ids(start2)
+    items, lost = [], 0
+    for inst in insts:
+        ids = tok(build_text(inst, mode), truncation=True, max_length=max_len)["input_ids"]
+        if id1 not in ids or id2 not in ids:
+            lost += 1  # a target drug was cut off by truncation; fall back to position 0
+        p1 = ids.index(id1) if id1 in ids else 0
+        p2 = ids.index(id2) if id2 in ids else 0
+        items.append((ids, p1, p2, L2I[inst["label"]]))
+    return items, lost
+
+
+def make_collate(pad_id):
+    def collate(batch):
+        n = max(len(b[0]) for b in batch)
+        ids = torch.full((len(batch), n), pad_id, dtype=torch.long)
+        mask = torch.zeros((len(batch), n), dtype=torch.long)
+        for i, (x, _, _, _) in enumerate(batch):
+            ids[i, : len(x)] = torch.tensor(x)
+            mask[i, : len(x)] = 1
+        p1 = torch.tensor([b[1] for b in batch])
+        p2 = torch.tensor([b[2] for b in batch])
+        y = torch.tensor([b[3] for b in batch])
+        return ids, mask, p1, p2, y
+    return collate
+
+
+class PairClassifier(nn.Module):
+    def __init__(self, hf_id, vocab_size, n_labels=len(LABELS), dropout=0.1):
+        super().__init__()
+        self.encoder = AutoModel.from_pretrained(hf_id)
+        self.encoder.resize_token_embeddings(vocab_size)
+        hidden = self.encoder.config.hidden_size
+        self.dropout = nn.Dropout(dropout)
+        self.head = nn.Linear(2 * hidden, n_labels)
+
+    def forward(self, ids, mask, p1, p2):
+        h = self.encoder(input_ids=ids, attention_mask=mask).last_hidden_state
+        rows = torch.arange(h.size(0), device=h.device)
+        pair = torch.cat([h[rows, p1], h[rows, p2]], dim=-1)
+        return self.head(self.dropout(pair))
+
+
+def class_weights(items):
+    counts = np.bincount([y for *_, y in items], minlength=len(LABELS)).astype(float)
+    counts[counts == 0] = 1.0
+    w = counts.sum() / (len(LABELS) * counts)  # "balanced" weighting, as in scikit-learn
+    return torch.tensor(w, dtype=torch.float)
+
+
+@torch.no_grad()
+def predict(model, loader, device, amp_dtype):
+    model.eval()
+    preds = []
+    for ids, mask, p1, p2, _ in loader:
+        ids, mask, p1, p2 = ids.to(device), mask.to(device), p1.to(device), p2.to(device)
+        with torch.autocast(device.type, dtype=amp_dtype, enabled=amp_dtype is not None):
+            logits = model(ids, mask, p1, p2)
+        preds.extend(logits.argmax(-1).tolist())
+    return preds
+
+
+def micro_f1(gold, pred):
+    p, r, f, _ = precision_recall_fscore_support(gold, pred, labels=POS_IDS, average="micro", zero_division=0)
+    return p, r, f
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", required=True, help=f"one of {list(MODELS)} or a Hugging Face model ID")
+    ap.add_argument("--input", choices=["markers", "placeholder"], default="markers")
+    ap.add_argument("--train", default=None, help="train instance file (default: data/processed/*train*.jsonl)")
+    ap.add_argument("--test", default=None, help="test instance file (default: data/processed/*test*.jsonl)")
+    ap.add_argument("--val_file", default=None, help="shared validation ID file in data/splits/")
+    ap.add_argument("--train_frac", type=float, default=1.0, help="learning curve: fraction of training documents")
+    ap.add_argument("--max_train", type=int, default=None, help="cap training instances (quick checks only)")
+    ap.add_argument("--lr", type=float, default=2e-5)
+    ap.add_argument("--batch_size", type=int, default=16)
+    ap.add_argument("--epochs", type=int, default=5)
+    ap.add_argument("--patience", type=int, default=2, help="early stopping patience on validation F1")
+    ap.add_argument("--max_len", type=int, default=256)
+    ap.add_argument("--warmup", type=float, default=0.1)
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--tag", default=None, help="prefix for the run ID, e.g. smoke or lr3e-5")
+    ap.add_argument("--preds_dir", default="preds")
+    ap.add_argument("--log_dir", default="results/transformer_logs")
+    args = ap.parse_args()
+
+    hf_id = MODELS.get(args.model, args.model)
+    short = args.model if args.model in MODELS else args.model.split("/")[-1].lower()
+    parts = ([args.tag] if args.tag else []) + [short, args.input]
+    if args.train_frac < 1.0:
+        parts.append(f"frac{int(round(args.train_frac * 100))}")
+    run_id = "_".join(parts) + f"_seed{args.seed}"
+
+    set_seed(args.seed)
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if device.type == "cuda":
+        amp_dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+    else:
+        amp_dtype = None
+        print("WARNING: no GPU found, training will be very slow.")
+
+    # ---------- data ----------
+    train_all = read_jsonl(args.train or find_file("data/processed/*train*.jsonl"))
+    test = read_jsonl(args.test or find_file("data/processed/*test*.jsonl"))
+    train, val, val_note = split_train_val(train_all, args.val_file)
+    if args.train_frac < 1.0:
+        train = select(train, sample_documents(train, args.train_frac, seed=13))
+    if args.max_train and len(train) > args.max_train:
+        train = random.Random(13).sample(train, args.max_train)
+    print(f"run_id={run_id} | model={hf_id} | train={len(train)} val={len(val)} test={len(test)}")
+    print(f"validation: {val_note}")
+
+    tok = AutoTokenizer.from_pretrained(hf_id)
+    tok.add_special_tokens({"additional_special_tokens": MARKERS + PLACEHOLDERS})
+    tr_items, tr_lost = encode(train, tok, args.input, args.max_len)
+    va_items, va_lost = encode(val, tok, args.input, args.max_len)
+    te_items, te_lost = encode(test, tok, args.input, args.max_len)
+    if tr_lost + va_lost + te_lost:
+        print(f"note: target drug truncated in train={tr_lost} val={va_lost} test={te_lost}")
+
+    collate = make_collate(tok.pad_token_id)
+    tr_loader = DataLoader(tr_items, batch_size=args.batch_size, shuffle=True, collate_fn=collate)
+    va_loader = DataLoader(va_items, batch_size=64, collate_fn=collate)
+    te_loader = DataLoader(te_items, batch_size=64, collate_fn=collate)
+
+    # ---------- model ----------
+    model = PairClassifier(hf_id, len(tok)).to(device)
+    n_params = sum(p.numel() for p in model.parameters())
+    loss_fn = nn.CrossEntropyLoss(weight=class_weights(tr_items).to(device))
+    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
+    total = len(tr_loader) * args.epochs
+    sched = get_linear_schedule_with_warmup(opt, int(args.warmup * total), total)
+    scaler = torch.amp.GradScaler("cuda", enabled=amp_dtype == torch.float16)
+
+    # ---------- training with early stopping on validation micro F1 ----------
+    va_gold = [y for *_, y in va_items]
+    best_f1, best_state, best_epoch, bad, history = -1.0, None, 0, 0, []
+    t0 = time.time()
+    for epoch in range(1, args.epochs + 1):
+        model.train()
+        running = 0.0
+        for ids, mask, p1, p2, y in tr_loader:
+            ids, mask, p1, p2, y = (t.to(device) for t in (ids, mask, p1, p2, y))
+            with torch.autocast(device.type, dtype=amp_dtype, enabled=amp_dtype is not None):
+                logits = model(ids, mask, p1, p2)
+            loss = loss_fn(logits.float(), y)
+            opt.zero_grad()
+            scaler.scale(loss).backward()
+            scaler.unscale_(opt)
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            scaler.step(opt)
+            scaler.update()
+            sched.step()
+            running += loss.item()
+        vp, vr, vf = micro_f1(va_gold, predict(model, va_loader, device, amp_dtype))
+        history.append({"epoch": epoch, "train_loss": running / len(tr_loader), "val_p": vp, "val_r": vr, "val_f1": vf})
+        print(f"epoch {epoch}: loss={running / len(tr_loader):.4f} val P/R/F1={vp:.4f}/{vr:.4f}/{vf:.4f}")
+        if vf > best_f1:
+            best_f1, best_epoch, bad = vf, epoch, 0
+            best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+        else:
+            bad += 1
+            if bad >= args.patience:
+                print(f"early stopping after epoch {epoch}")
+                break
+    train_time = time.time() - t0
+    model.load_state_dict(best_state)
+
+    # ---------- test predictions (team format) ----------
+    if device.type == "cuda":
+        torch.cuda.synchronize()
+    t1 = time.time()
+    te_pred = predict(model, te_loader, device, amp_dtype)
+    if device.type == "cuda":
+        torch.cuda.synchronize()
+    infer_time = time.time() - t1
+
+    os.makedirs(args.preds_dir, exist_ok=True)
+    pred_path = os.path.join(args.preds_dir, f"transformer_{run_id}.csv")
+    with open(pred_path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["instance_id", "gold", "pred", "method", "run_id"])
+        for inst, p in zip(test, te_pred):
+            w.writerow([inst["instance_id"], inst["label"], LABELS[p], "transformer", run_id])
+
+    os.makedirs(args.log_dir, exist_ok=True)
+    log = {
+        "run_id": run_id, "hf_id": hf_id, "args": vars(args), "validation": val_note,
+        "n_train": len(train), "n_val": len(val), "n_test": len(test), "n_params": n_params,
+        "best_epoch": best_epoch, "best_val_f1": best_f1, "history": history,
+        "train_time_min": train_time / 60, "test_inference_time_sec": infer_time,
+        "truncated": {"train": tr_lost, "val": va_lost, "test": te_lost},
+        "device": torch.cuda.get_device_name(0) if device.type == "cuda" else "cpu",
+    }
+    with open(os.path.join(args.log_dir, f"{run_id}.json"), "w", encoding="utf-8") as f:
+        json.dump(log, f, indent=2)
+    print(f"wrote {pred_path} | best val F1={best_f1:.4f} (epoch {best_epoch}) | "
+          f"train {train_time / 60:.1f} min | test inference {infer_time:.1f} s")
+
+
+if __name__ == "__main__":
+    main()
