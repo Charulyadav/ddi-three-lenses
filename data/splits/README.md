@@ -18,3 +18,9 @@ Owner: Pavani. Rebuild with `python3 data/make_lc_splits.py`.
 - The test set is unchanged. Always evaluate on the full official test set.
 
 If you need a validation split for tuning, take it from inside whichever subset you train on, never from the test set.
+
+## Validation split (transformer method)
+
+`val_docs.txt`: 62 training documents (51 DrugBank, 11 MedLine), one `document_id` per line, 2,314 pairs (409 positive).
+10% of training documents per source, seed 13, document-level so no sentence appears in both train and validation.
+Rebuild with `python methods/transformer/make_val_split.py`. Anyone can reuse it for tuning.

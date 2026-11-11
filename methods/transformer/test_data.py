@@ -69,6 +69,19 @@ class TestSplits(unittest.TestCase):
     def test_document_sampling_is_fixed(self):
         self.assertEqual(sample_documents(self.data, 0.25), sample_documents(self.data, 0.25))
 
+    def test_saved_val_file_matches_fallback(self):
+        import tempfile
+        _, val_fb, _ = split_train_val(self.data)
+        docs = sorted({x["document_id"] for x in val_fb})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "val_docs.txt")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("\n".join(docs) + "\n")
+            train, val, note = split_train_val(self.data, path)
+        self.assertEqual([x["instance_id"] for x in val], [x["instance_id"] for x in val_fb])
+        self.assertEqual(len(train) + len(val), len(self.data))
+        self.assertIn("shared split", note)
+
 
 if __name__ == "__main__":
     unittest.main()
