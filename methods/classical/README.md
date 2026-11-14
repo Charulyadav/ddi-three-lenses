@@ -133,3 +133,23 @@ The curve rises steeply up to 50% and then flattens: doubling from 50% to 100% a
 | **This work: Linear SVM / XGBoost** | TF-IDF + dependency path + triggers | **0.665 / 0.671** |
 
 Our classical models beat the 2013 challenge winner and match the best published feature-based system (Kim et al. 2015). They are about 3 points below the first CNN and about 15 points below fine-tuned biomedical transformers. Training takes 7 s (Linear SVM) to 6.4 min (XGBoost) on a CPU. Note that some published systems filter candidate pairs with rules before classifying; we classify every pair.
+
+## Day 6: cross-method comparison (script ready, waiting for teammates' predictions)
+
+`methods/classical/day6_compare.py` runs the whole comparison once the transformer and LLM test predictions are in `preds/`. It was tested on dummy files only, and no results are committed yet.
+
+```
+.venv/bin/python methods/classical/day6_compare.py \
+    --runs transformer:<run_id or seed group> classical:xgboost_weighted llm:<run_id>
+```
+
+- A seed group (e.g. `transformer:bioclinical-modernbert`) expands to all its `_seed<N>` files. Significance is tested for each seed. The pattern and ensemble analyses use the first seed.
+- Files are checked with `eval/evaluate.py` (format and coverage) before anything is scored.
+- Outputs go to `results/comparison/`:
+  - `bootstrap_ci.csv` and `significance.csv`: CIs and paired bootstrap tests between methods, at pair and document level
+  - `who_is_right.csv`: which methods get each pair right, overall and per gold label
+  - `pairs_by_pattern.csv`: every pair not all methods get right, with each method's prediction
+  - `agreement.csv`: raw agreement and Cohen's kappa
+  - `subsets_by_method.csv`: F1 per method on the Day 5 subsets
+  - `ensemble_majority.*` (optional): majority vote. The tie-break goes to the first run on the command line, fixed in advance so it isn't tuned on test.
+- The Day 5 subsets now live in `subsets.py`, shared by Days 5 and 6. Day 5 output is unchanged.
