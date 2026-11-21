@@ -123,3 +123,71 @@ def split_train_val(train, val_file=None, val_frac=0.1):
     if not val:
         raise SystemExit("Validation split is empty: check the ID file format.")
     return train_part, val, note
+
+
+def lc_file(pct, seed, split_dir="data/splits"):
+    """Path of Pavani's shared learning-curve subset (instance IDs, stratified by label)."""
+    return f"{split_dir}/lc_{pct}_seed{seed}.txt"
+
+
+def apply_lc_subset(train_part, lc_ids):
+    """Keep the training pairs listed in a learning-curve file.
+
+    The shared files are drawn from the full training set, so some of their pairs
+    belong to validation documents. Those are not in train_part and are dropped.
+    Returns (kept instances, number of listed IDs dropped).
+    """
+    kept = [x for x in train_part if x["instance_id"] in lc_ids]
+    return kept, len(lc_ids) - len(kept)
+
+
+def length_grouped_batches(lengths, batch_size, seed, mega=50):
+    """Batches of indices with similar lengths, so less padding is computed.
+
+    Shuffle all indices, cut them into chunks of mega * batch_size, sort each chunk
+    by length and split it into batches, then shuffle the batch order. Batches stay
+    random across epochs (pass a different seed each epoch) but each one is short-padded.
+    """
+    rng = random.Random(seed)
+    idx = list(range(len(lengths)))
+    rng.shuffle(idx)
+    size = mega * batch_size
+    batches = []
+    for start in range(0, len(idx), size):
+        chunk = sorted(idx[start:start + size], key=lambda i: lengths[i], reverse=True)
+        batches += [chunk[i:i + batch_size] for i in range(0, len(chunk), batch_size)]
+    rng.shuffle(batches)
+    return batches
+
+
+class LengthGroupedSampler:
+    """Batch sampler for DataLoader(batch_sampler=...). New grouping every epoch."""
+
+    def __init__(self, lengths, batch_size, seed):
+        self.lengths, self.batch_size, self.seed, self.epoch = lengths, batch_size, seed, 0
+
+    def __len__(self):
+        return -(-len(self.lengths) // self.batch_size)
+
+    def __iter__(self):
+        batches = length_grouped_batches(self.lengths, self.batch_size, self.seed * 1000 + self.epoch)
+        self.epoch += 1
+        return iter(batches)
+
+
+def class_weights(labels, scheme="balanced"):
+    """Per-class loss weights in LABELS order.
+
+    balanced: n / (k * count), as in scikit-learn
+    sqrt:     square root of the balanced weights (milder up-weighting of rare classes)
+    none:     all ones
+    """
+    counts = [max(1, sum(1 for y in labels if y == i)) for i in range(len(LABELS))]
+    if scheme == "none":
+        return [1.0] * len(LABELS)
+    balanced = [len(labels) / (len(LABELS) * c) for c in counts]
+    if scheme == "balanced":
+        return balanced
+    if scheme == "sqrt":
+        return [w ** 0.5 for w in balanced]
+    raise ValueError(f"Unknown class weight scheme: {scheme}")
