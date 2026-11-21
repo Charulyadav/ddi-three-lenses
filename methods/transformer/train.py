@@ -151,6 +151,8 @@ def main():
     ap.add_argument("--tag", default=None, help="prefix for the run ID, e.g. smoke or lr3e-5")
     ap.add_argument("--preds_dir", default="preds")
     ap.add_argument("--log_dir", default="results/transformer_logs")
+    ap.add_argument("--skip_if_done", action="store_true",
+                    help="exit if this run's log already exists (resume a sweep after a Colab disconnect)")
     args = ap.parse_args()
 
     hf_id = MODELS.get(args.model, args.model)
@@ -161,6 +163,9 @@ def main():
     if args.class_weight != "balanced":
         parts.append(f"cw-{args.class_weight}")
     run_id = "_".join(parts) + f"_seed{args.seed}"
+    if args.skip_if_done and os.path.exists(os.path.join(args.log_dir, f"{run_id}.json")):
+        print(f"skip: {run_id} already finished (log exists in {args.log_dir})")
+        return
 
     set_seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
