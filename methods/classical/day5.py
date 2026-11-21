@@ -28,9 +28,9 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from common import LABELS, PREDS, REPO, RESULTS  # noqa: E402
-from features import NEGATION  # noqa: E402
 from preprocess import load_instances, load_parsed  # noqa: E402
 import stats  # noqa: E402
+from subsets import test_subsets  # noqa: E402
 
 sys.path.insert(0, REPO)
 from eval.evaluate import confusion, micro_scores  # noqa: E402
@@ -158,19 +158,7 @@ def errors(n_examples=6):
     gold = [test[i]["label"] for i in ids]
     preds = {m: load_preds(m) for m in MODELS}
 
-    lengths = sorted(len(parsed[i]["tokens"]) for i in ids)
-    long_cut = lengths[int(0.75 * len(lengths))]
-    subsets = {
-        "all": lambda i: True,
-        "negation in sentence": lambda i: bool(set(parsed[i]["lemmas"]) & NEGATION),
-        "no negation": lambda i: not (set(parsed[i]["lemmas"]) & NEGATION),
-        ">= 2 other drugs in sentence": lambda i: parsed[i]["tokens"].count("drug0") >= 2,
-        "no other drugs": lambda i: parsed[i]["tokens"].count("drug0") == 0,
-        f"long sentence (> {long_cut} tokens, top 25%)": lambda i: len(parsed[i]["tokens"]) > long_cut,
-        "drugs far apart (> 10 tokens between)": lambda i: len(parsed[i]["between"]) > 10,
-        "DrugBank": lambda i: test[i]["source"] == "DrugBank",
-        "MedLine": lambda i: test[i]["source"] == "MedLine",
-    }
+    subsets, long_cut = test_subsets(test, parsed)
     sub_rows = []
     for name, fn in subsets.items():
         sel = [i for i in ids if fn(i)]
