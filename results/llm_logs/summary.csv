@@ -1,0 +1,4 @@
+run_id,backend,model,few_shot,prompt_version,split,n_pairs,skipped,valid,validity_rate,mean_seconds,total_minutes,top_errors
+fewshot-qwen1.5b,hf,Qwen/Qwen2.5-1.5B-Instruct,1,v2,test,5716,0,5554,0.9717,0.1095,10.43,label not allowed (162)
+ft-qwen1.5b_seed1,hf-lora,Qwen/Qwen2.5-1.5B-Instruct,0,v2,test,5716,0,5716,1.0,0.3013,28.7,
+zeroshot-qwen1.5b,hf,Qwen/Qwen2.5-1.5B-Instruct,0,v2,test,5716,0,5567,0.9739,0.7094,67.58,label not allowed (149)

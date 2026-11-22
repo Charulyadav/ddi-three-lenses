@@ -1,0 +1,12 @@
+# Prompting pipeline (run_llm.py) and tests
+pydantic>=2
+pandas
+numpy
+
+# Fine-tuning and local models (finetune.py); on Google Colab torch, transformers and accelerate are preinstalled
+torch
+transformers>=4.45
+peft>=0.12
+accelerate
+# Only for --load-4bit (QLoRA) on a CUDA GPU:
+# bitsandbytes

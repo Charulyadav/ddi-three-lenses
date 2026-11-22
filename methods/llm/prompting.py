@@ -25,6 +25,12 @@ negative: the sentence does not state an interaction between DRUG1 and DRUG2. Th
 Answer with a JSON object and nothing else, in exactly this form:
 {"label": "<one of: mechanism, effect, advise, int, negative>"}"""
 
+# A compact instruction for fine-tuning, where the model learns the labels from the
+# training data. About a quarter of the full prompt's length, so training is faster.
+SHORT_SYSTEM_PROMPT = ("Classify the drug-drug interaction that the sentence states between the drugs marked "
+                       "<DRUG1> and <DRUG2>. Labels: mechanism, effect, advise, int, negative. "
+                       'Answer with JSON only: {"label": "<label>"}')
+
 USER_TEMPLATE = ("Sentence: {sentence}\nDRUG1: {drug1}\nDRUG2: {drug2}\n"
                  "Which relation does the sentence state between DRUG1 and DRUG2?")
 
