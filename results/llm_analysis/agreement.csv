@@ -1,0 +1,4 @@
+run_a,run_b,agreement,kappa,both_right_all,only_a_all,only_b_all,neither_all,both_right_interactions,only_a_interactions,only_b_interactions,neither_interactions
+zero-shot,few-shot,0.468,0.1954,354,788,78,4496,265,132,65,517
+zero-shot,LoRA fine-tuned,0.2092,0.0561,1053,89,4173,401,352,45,477,105
+few-shot,LoRA fine-tuned,0.0868,0.0099,375,57,4851,433,279,51,550,99

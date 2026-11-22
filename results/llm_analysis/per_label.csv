@@ -1,0 +1,13 @@
+run_id,run,label,precision,recall,f1,support
+zeroshot-qwen1.5b,zero-shot,mechanism,0.1328,0.8444,0.2295,302
+zeroshot-qwen1.5b,zero-shot,effect,0.2921,0.3278,0.3089,360
+zeroshot-qwen1.5b,zero-shot,advise,0.4,0.0181,0.0346,221
+zeroshot-qwen1.5b,zero-shot,int,0.0082,0.2083,0.0158,96
+fewshot-qwen1.5b,few-shot,mechanism,0.0638,0.9934,0.12,302
+fewshot-qwen1.5b,few-shot,effect,0.2727,0.05,0.0845,360
+fewshot-qwen1.5b,few-shot,advise,0.6316,0.0543,0.1,221
+fewshot-qwen1.5b,few-shot,int,0.0,0.0,0.0,96
+ft-qwen1.5b_seed1,LoRA fine-tuned,mechanism,0.6961,0.8344,0.759,302
+ft-qwen1.5b_seed1,LoRA fine-tuned,effect,0.6323,0.9028,0.7437,360
+ft-qwen1.5b_seed1,LoRA fine-tuned,advise,0.6667,0.9412,0.7805,221
+ft-qwen1.5b_seed1,LoRA fine-tuned,int,0.6769,0.4583,0.5466,96

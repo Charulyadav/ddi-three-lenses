@@ -1,0 +1,4 @@
+run_a,run_b,f1_a_minus_b,ci_low,ci_high,p_value,p_note
+zero-shot,few-shot,0.0371,0.0281,0.0462,0.0,< 0.001
+zero-shot,LoRA fine-tuned,-0.6046,-0.626,-0.5807,0.0,< 0.001
+few-shot,LoRA fine-tuned,-0.6417,-0.6635,-0.6184,0.0,< 0.001

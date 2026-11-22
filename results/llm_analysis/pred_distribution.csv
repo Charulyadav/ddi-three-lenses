@@ -1,0 +1,6 @@
+label,gold,zero-shot,few-shot,LoRA fine-tuned
+mechanism,302,1920,4700,362
+effect,360,404,66,514
+advise,221,10,19,312
+int,96,2433,764,65
+negative,4737,949,167,4463

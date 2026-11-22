@@ -1,0 +1,7 @@
+run,source,pairs,interactions,micro_p,micro_r,micro_f1
+zero-shot,DrugBank,5265,884,0.0805,0.3982,0.1339
+zero-shot,MedLine,451,95,0.1145,0.4737,0.1844
+few-shot,DrugBank,5265,884,0.059,0.3405,0.1005
+few-shot,MedLine,451,95,0.0655,0.3053,0.1078
+LoRA fine-tuned,DrugBank,5265,884,0.6687,0.8563,0.751
+LoRA fine-tuned,MedLine,451,95,0.595,0.7579,0.6667
