@@ -1,0 +1,67 @@
+{
+  "run_id": "fewshot-qwen1.5b",
+  "backend": "hf",
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "few_shot": 1,
+  "prompt_version": "v2",
+  "prompt_style": "full",
+  "split": "test",
+  "seed": 1,
+  "smoke": false,
+  "data_file": "data/processed/ddi_test_instances.jsonl",
+  "train_file": "data/processed/ddi_train_instances.jsonl",
+  "val_file": "data/splits/val_docs.txt",
+  "train_ids": null,
+  "hyperparameters": {
+    "epochs": 0,
+    "lr": 0.0002,
+    "batch_size": 4,
+    "grad_accum": 4,
+    "max_len": 1024,
+    "neg_ratio": 2.0,
+    "lora_r": 16,
+    "lora_alpha": 32,
+    "lora_dropout": 0.05,
+    "warmup": 0.05,
+    "patience": 1,
+    "load_4bit": false,
+    "max_new_tokens": 12
+  },
+  "few_shot_examples": [
+    {
+      "instance_id": "DDI-DrugBank.d225.s9.p0",
+      "label": "int",
+      "marked": "A potential interaction between oral <DRUG1>miconazole</DRUG1> and oral <DRUG2>hypoglycemic agents</DRUG2> leading to severe hypoglycemia has been reported.",
+      "e1_text": "miconazole",
+      "e2_text": "hypoglycemic agents"
+    },
+    {
+      "instance_id": "DDI-DrugBank.d51.s3.p0",
+      "label": "advise",
+      "marked": "Caution is therefore advised in the coadministration of <DRUG1>ATROVENT</DRUG1> Inhalation Aerosol with other <DRUG2>anticholinergic</DRUG2>-containing drugs.",
+      "e1_text": "ATROVENT",
+      "e2_text": "anticholinergic"
+    },
+    {
+      "instance_id": "DDI-DrugBank.d339.s0.p2",
+      "label": "mechanism",
+      "marked": "Carbamazepine: Elevated <DRUG1>carbamazepine</DRUG1> levels have been reported in postmarketing experience when <DRUG2>SUPRAX</DRUG2> is administered concomitantly.",
+      "e1_text": "carbamazepine",
+      "e2_text": "SUPRAX"
+    },
+    {
+      "instance_id": "DDI-DrugBank.d485.s22.p2",
+      "label": "negative",
+      "marked": "Example inducers include <DRUG1>aminoglutethimide</DRUG1>, carbamazepine, nafcillin, <DRUG2>nevirapine</DRUG2>, phenobarbital, phenytoin, and rifamycins.",
+      "e1_text": "aminoglutethimide",
+      "e2_text": "nevirapine"
+    },
+    {
+      "instance_id": "DDI-DrugBank.d3.s18.p4",
+      "label": "effect",
+      "marked": "Antiepileptic Drugs: Sporadic cases of seizures have been reported during concomitant use of <DRUG1>TORADOL</DRUG1> and <DRUG2>antiepileptic drugs</DRUG2> (phenytoin, carbamazepine).",
+      "e1_text": "TORADOL",
+      "e2_text": "antiepileptic drugs"
+    }
+  ]
+}

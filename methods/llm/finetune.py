@@ -28,7 +28,7 @@ the best validation micro F1 is kept.
 
 Outputs
   preds/llm_<run_id>.csv                     full test runs, team format (method = llm)
-  results/llm_dryrun/llm_<run_id>.csv        smoke runs (--max-train/--val-limit/--test-limit)
+  results/llm_dryrun/llm_<run_id>.csv        smoke runs (--max-train or --test-limit)
   results/llm_logs/<run_id>.jsonl            one line per test pair: raw answer, valid, error
   results/llm_logs/<run_id>.config.json      settings
   results/llm_logs/<run_id>.train.json       validation history, times, parameter counts, GPU
@@ -41,6 +41,7 @@ import csv
 import importlib.util
 import json
 import math
+import os
 import random
 import re
 import sys
@@ -54,7 +55,7 @@ sys.path.insert(0, str(HERE))
 
 from data import REPO, find_instance_file, load_pairs  # noqa: E402
 from ft_core import (IGNORE_INDEX, answer_text, chat_text, encode_example, epoch_sample,  # noqa: E402
-                     length_sorted_batches, messages_for, pad_right, read_id_file, restrict, split_train_val)
+                     messages_for, pad_right, read_id_file, restrict, split_train_val)
 from parsing import parse_answer  # noqa: E402
 from prompting import PROMPT_VERSION, select_few_shot  # noqa: E402
 
@@ -92,10 +93,13 @@ def parse_args(argv=None):
                     help="shared validation document IDs")
     ap.add_argument("--train-ids", help="learning curve: instance-ID file, e.g. data/splits/lc_25_seed1.txt")
     ap.add_argument("--max-train", type=int, help="smoke test: cap training examples per epoch")
-    ap.add_argument("--val-limit", type=int, help="smoke test: validate on this many random validation pairs")
+    ap.add_argument("--val-limit", type=int, help="validate on this many random validation pairs (faster epochs)")
     ap.add_argument("--test-limit", type=int, help="smoke test: predict only this many test pairs")
     ap.add_argument("--no-test", action="store_true", help="tuning run: stop after validation, don't touch the test set")
     ap.add_argument("--out-dir", default=str(REPO / "outputs" / "llm_lora"), help="where LoRA adapters are saved")
+    ap.add_argument("--checkpoint-dir", default=str(REPO / "results" / "llm_logs"),
+                    help="evaluation-only runs (--epochs 0) save test answers here as they go; running the same "
+                         "command again continues where it stopped (put it on Google Drive to survive a Colab reset)")
     return ap.parse_args(argv)
 
 
@@ -145,7 +149,7 @@ def main(argv=None) -> int:
         val = sorted(rng.sample(val, args.val_limit), key=lambda p: p["instance_id"])
     if args.test_limit and len(test) > args.test_limit:
         test = sorted(rng.sample(test, args.test_limit), key=lambda p: p["instance_id"])
-    smoke = bool(args.max_train or args.val_limit or args.test_limit)
+    smoke = bool(args.max_train or args.test_limit)   # only these change the test predictions
     n_pos = sum(p["label"] != "negative" for p in train)
     print(f"Data: train {len(train)} pairs ({n_pos} interactions), validation {len(val)}, test {len(test)}")
 
@@ -187,7 +191,8 @@ def main(argv=None) -> int:
     except TypeError:
         model = AutoModelForCausalLM.from_pretrained(args.model, torch_dtype=weight_dtype, **load_kwargs)
     if not args.load_4bit:
-        model.to(device)
+        # explicit dtype too: some library versions ignore the dtype argument and load float32
+        model.to(device=device, dtype=weight_dtype)
     n_total = sum(p.numel() for p in model.parameters())
 
     def autocast():
@@ -195,39 +200,101 @@ def main(argv=None) -> int:
             return torch.autocast(device_type="cuda", dtype=amp_dtype)
         return torch.autocast(device_type="cpu", enabled=False)
 
+    # settings a saved checkpoint must match before a rerun may continue from it
+    ck_settings = {"model": args.model, "few_shot": args.few_shot, "prompt": args.prompt,
+                   "prompt_version": PROMPT_VERSION, "max_new_tokens": args.max_new_tokens,
+                   "test_file": test_file.name, "test_limit": args.test_limit, "seed": args.seed}
+
     # ---------------- batched generation ----------------
     @torch.no_grad()
-    def predict(pairs, few_examples):
+    def predict(pairs, few_examples, checkpoint=None):
         model.eval()
         model.config.use_cache = True
         tok.padding_side = "left"
         out = {}
-        usable = [p for p in pairs if p["marked"]]
         for p in pairs:
             if not p["marked"]:
                 out[p["instance_id"]] = (None, None, f"skipped: {p.get('error')}", True)
+        prior_time, n_prev, ck = 0.0, 0, None
+        if checkpoint is not None:
+            wanted = {p["instance_id"] for p in pairs if p["marked"]}
+            lines = []
+            if checkpoint.exists():
+                with open(checkpoint, encoding="utf-8") as f:
+                    for line in f:
+                        try:
+                            lines.append(json.loads(line))
+                        except json.JSONDecodeError:
+                            break                      # a line cut off by the interruption: stop there
+            if lines and lines[0].get("_settings") == ck_settings:
+                for r in lines[1:]:
+                    if r.get("instance_id") in wanted:
+                        out[r["instance_id"]] = (r["raw"], r["label"], r["error"], False)
+                        prior_time += r.get("sec", 0.0)
+                n_prev = sum(1 for r in lines[1:] if r.get("instance_id") in wanted)
+                print(f"    resuming: {n_prev} test pairs already predicted, continuing with the rest", flush=True)
+                ck = open(checkpoint, "w", encoding="utf-8")     # rewrite cleanly (drops a cut-off last line)
+                ck.write(json.dumps({"_settings": ck_settings}) + "\n")
+                for r in lines[1:]:
+                    if r.get("instance_id") in wanted:
+                        ck.write(json.dumps(r, ensure_ascii=False) + "\n")
+            else:
+                if lines:
+                    print("    note: the saved answers were made with other settings; starting over", flush=True)
+                checkpoint.parent.mkdir(parents=True, exist_ok=True)
+                ck = open(checkpoint, "w", encoding="utf-8")
+                ck.write(json.dumps({"_settings": ck_settings}) + "\n")
+            ck.flush()
+        usable = [p for p in pairs if p["marked"] and p["instance_id"] not in out]
         prompts = [chat_text(tok, messages_for(p, args.prompt, few_examples)) for p in usable]
         lengths = [len(tok(t, add_special_tokens=False)["input_ids"]) for t in prompts]
         if device.type == "cuda":
             torch.cuda.synchronize()
         t0 = time.time()
         done = 0
-        for batch in length_sorted_batches(lengths, args.eval_batch_size):
-            enc = tok([prompts[i] for i in batch], return_tensors="pt", padding=True, add_special_tokens=False)
-            enc = {k: enc[k].to(device) for k in ("input_ids", "attention_mask")}
-            with autocast():
-                gen = model.generate(**enc, max_new_tokens=args.max_new_tokens, do_sample=False,
-                                     pad_token_id=tok.pad_token_id)
-            texts = tok.batch_decode(gen[:, enc["input_ids"].shape[1]:], skip_special_tokens=True)
-            for i, raw in zip(batch, texts):
+        oom_error = getattr(torch, "OutOfMemoryError", None) or torch.cuda.OutOfMemoryError
+        # longest prompts first, so a memory problem shows up in the first minute, not at the end
+        order = sorted(range(len(usable)), key=lambda i: lengths[i], reverse=True)
+        bs, pos, next_report = args.eval_batch_size, 0, 400
+        while pos < len(order):
+            idx = order[pos: pos + bs]
+            t_batch = time.time()
+            try:
+                enc = tok([prompts[i] for i in idx], return_tensors="pt", padding=True, add_special_tokens=False)
+                enc = {k: enc[k].to(device) for k in ("input_ids", "attention_mask")}
+                with autocast():
+                    gen = model.generate(**enc, max_new_tokens=args.max_new_tokens, do_sample=False,
+                                         pad_token_id=tok.pad_token_id)
+                texts = tok.batch_decode(gen[:, enc["input_ids"].shape[1]:], skip_special_tokens=True)
+            except oom_error:
+                if bs == 1:
+                    raise
+                enc = gen = None
+                if device.type == "cuda":
+                    torch.cuda.empty_cache()
+                bs = max(1, bs // 2)
+                print(f"    note: GPU memory was full, continuing with batches of {bs}", flush=True)
+                continue
+            sec = (time.time() - t_batch) / len(idx)
+            for i, raw in zip(idx, texts):
                 label, error = parse_answer(raw)
                 out[usable[i]["instance_id"]] = (raw, label, error, False)
-            done += len(batch)
-            if done % (args.eval_batch_size * 25) < len(batch):
-                print(f"    predicted {done}/{len(usable)}", flush=True)
+                if ck is not None:
+                    ck.write(json.dumps({"instance_id": usable[i]["instance_id"], "raw": raw, "label": label,
+                                         "error": error, "sec": round(sec, 4)}, ensure_ascii=False) + "\n")
+            if ck is not None:
+                ck.flush()
+                os.fsync(ck.fileno())          # make sure it is really on disk (or Google Drive)
+            pos += len(idx)
+            done = pos
+            if done >= next_report or done == len(order):
+                print(f"    predicted {n_prev + done}/{n_prev + len(usable)}", flush=True)
+                next_report += 400
+        if ck is not None:
+            ck.close()
         if device.type == "cuda":
             torch.cuda.synchronize()
-        return out, time.time() - t0
+        return out, prior_time + (time.time() - t0)
 
     def score(pairs, out):
         gold = [p["label"] for p in pairs]
@@ -350,6 +417,11 @@ def main(argv=None) -> int:
                     break
         train_time = time.time() - t_train
         set_peft_model_state_dict(model, best["state"])
+        if not args.load_4bit and not args.no_test:
+            try:
+                model = model.merge_and_unload()    # same weights, faster generation
+            except Exception as e:                 # keep the unmerged model if merging isn't possible
+                print(f"Note: could not merge the LoRA weights ({e}); predicting with the adapter attached")
         print(f"Best epoch {best['epoch']} (validation F1 {best['f1']:.4f}); adapter saved in {adapter_dir}")
     else:
         print(f"Evaluating the base model without training (few-shot = {args.few_shot})")
@@ -391,7 +463,8 @@ def main(argv=None) -> int:
         return 0
 
     print(f"Predicting {len(test)} test pairs ...", flush=True)
-    out_test, infer_time = predict(test, examples)
+    checkpoint = Path(args.checkpoint_dir) / f"{args.run_id}.partial.jsonl" if args.epochs == 0 else None
+    out_test, infer_time = predict(test, examples, checkpoint)
     per_pair = infer_time / max(1, sum(1 for p in test if p["marked"]))
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     with open(log_dir / f"{args.run_id}.jsonl", "w", encoding="utf-8") as f:
@@ -415,6 +488,8 @@ def main(argv=None) -> int:
         for p in test:
             w.writerow([p["instance_id"], p["label"], out_test[p["instance_id"]][1] or "negative", "llm", args.run_id])
 
+    if checkpoint is not None and checkpoint.exists():
+        checkpoint.unlink()                    # complete: the saved partial answers are no longer needed
     counts = Counter(out_test[p["instance_id"]][1] or "negative" for p in test)
     print("=" * 66)
     print(f"Wrote {rel(out_path)} ({len(test)} rows)")

@@ -17,6 +17,7 @@ All three runs use **one open model** (default `Qwen/Qwen2.5-1.5B-Instruct`, whi
 | `finetune.py` | LoRA fine-tuning, and batched zero-/few-shot evaluation of open models (GPU) |
 | `ft_core.py` | the torch-free parts of fine-tuning: splits, negative sampling, prompt formatting, loss masking |
 | `colab_llm.ipynb` | runs the three open-model experiments on Google Colab |
+| `kaggle_llm.ipynb` | the same runs as a Kaggle background job (Save & Run All) |
 | `run_llm.py`, `backends.py` | prompting through an API (`gemini`, `openai`) or the offline `dummy` check |
 | `summarize_logs.py` | validity rate and time per pair for every run |
 | `test_llm.py`, `test_ft_core.py` | tests: `python -m unittest discover -s methods/llm -v` |
@@ -32,27 +33,39 @@ pip install -r methods/llm/requirements.txt
 python methods/llm/finetune.py --model Qwen/Qwen2.5-1.5B-Instruct --run-id smoke-ft \
     --epochs 1 --max-train 300 --val-limit 100 --test-limit 100
 
-# baselines on the same model, no training
+# the three runs reported in results/master_results.csv (exact commands)
 python methods/llm/finetune.py --model Qwen/Qwen2.5-1.5B-Instruct --run-id zeroshot-qwen1.5b --epochs 0
-python methods/llm/finetune.py --model Qwen/Qwen2.5-1.5B-Instruct --run-id fewshot-qwen1.5b --epochs 0 --few-shot 1
-
-# fine-tuned run
-python methods/llm/finetune.py --model Qwen/Qwen2.5-1.5B-Instruct --run-id ft-qwen1.5b_seed1 --epochs 2 --seed 1
+python methods/llm/finetune.py --model Qwen/Qwen2.5-1.5B-Instruct --run-id fewshot-qwen1.5b \
+    --epochs 0 --few-shot 1 --eval-batch-size 16 --checkpoint-dir <a folder on Google Drive>
+python methods/llm/finetune.py --model Qwen/Qwen2.5-1.5B-Instruct --run-id ft-qwen1.5b_seed1 \
+    --prompt short --epochs 1 --batch-size 4 --grad-accum 4 --val-limit 500 --neg-ratio 1 --seed 1
 
 # score and summarise
 python eval/evaluate.py preds/llm_zeroshot-qwen1.5b.csv preds/llm_fewshot-qwen1.5b.csv preds/llm_ft-qwen1.5b_seed1.csv
 python methods/llm/summarize_logs.py --save
 ```
 
-Useful options: `--no-test` for tuning runs (train and validation only), `--prompt short` for about 3 times faster training, `--train-ids data/splits/lc_25_seed1.txt` for a learning-curve point, `--load-4bit --grad-ckpt` to fine-tune a 7-8B model on a T4 (needs `bitsandbytes`).
+On a Colab T4, prefix the commands with `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` and run `pip uninstall -y torchao` first (Colab's preinstalled version is too old for current `peft`).
+
+### Reported runs (test set, 5,716 pairs; shared eval script)
+
+| Run | Micro P | Micro R | Micro F1 (95% CI) | Valid answers | Time | GPU |
+|---|---|---|---|---|---|---|
+| zero-shot | 0.083 | 0.406 | 0.138 (0.126–0.151) | 97.4% | 0.71 s per pair | T4 |
+| few-shot (1 per label) | 0.059 | 0.337 | 0.101 (0.091–0.112) | 97.2% | 0.11 s per pair | L4 |
+| LoRA fine-tuned | 0.662 | 0.847 | 0.743 (0.720–0.765) | 100% | 123 min training, 0.30 s per pair | T4 |
+
+Confidence intervals: paired instance-level bootstrap, 2,000 resamples, seed 0 (`methods/classical/stats.py`). Times are not comparable across GPUs. Every invalid answer in the two prompting runs was `"advice"` instead of `"advise"`; invalid answers count as `negative`.
+
+Useful options: `--checkpoint-dir DIR` saves evaluation answers as they are made, so rerunning the same command after a disconnect continues where it stopped; `--no-test` for tuning runs (train and validation only), `--prompt short` for about 3 times faster training, `--train-ids data/splits/lc_25_seed1.txt` for a learning-curve point, `--load-4bit --grad-ckpt` to fine-tune a 7-8B model on a T4 (needs `bitsandbytes`).
 
 ## How fine-tuning is set up
 
 - **Data:** the training file minus the shared validation documents (`data/splits/val_docs.txt`): 25,478 training pairs and 2,314 validation pairs. The test set is used once, for the final predictions.
-- **Imbalance:** each epoch uses every interaction pair plus 2 negatives per interaction (`--neg-ratio`), freshly drawn each epoch, instead of the 6:1 ratio in the data.
-- **Input and answer:** the same prompt as zero-shot (`--prompt full`) and the answer `{"label": "<label>"}`. The loss is computed on the answer only.
+- **Imbalance:** each epoch uses every interaction pair plus `--neg-ratio` negatives per interaction (default 2; the reported run used 1, i.e. 7,224 examples), freshly drawn each epoch, instead of the 6:1 ratio in the data. With 1:1 training against roughly 5:1 at test time, the model over-predicts interactions (recall 0.85, precision 0.66).
+- **Input and answer:** by default the same prompt as zero-shot (`--prompt full`); the reported run used `--prompt short` (a one-line instruction instead of the label definitions, about 3 times faster to train; the model learns the labels from the examples). The answer is `{"label": "<label>"}` and the loss is computed on the answer only.
 - **LoRA:** rank 16, alpha 32, dropout 0.05 on all linear layers; learning rate 2e-4 with warm-up and linear decay; effective batch 16; fp16 on a T4.
-- **Model selection:** validation micro F1 after every epoch (computed with the shared eval script's functions); the best epoch is kept, with early stopping.
+- **Model selection:** validation micro F1 after every epoch (computed with the shared eval script's functions); the best epoch is kept, with early stopping. The reported run trained 1 epoch (free-GPU time limits) and was checked on 500 random validation pairs (F1 0.763).
 - **Validity:** fine-tuned answers go through the same Pydantic check; invalid answers are written as `negative` and counted.
 
 ## What each run writes

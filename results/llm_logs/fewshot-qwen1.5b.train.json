@@ -1,0 +1,17 @@
+{
+  "run_id": "fewshot-qwen1.5b",
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "gpu": "NVIDIA L4",
+  "n_total_params": 1543714304,
+  "n_trainable_params": 0,
+  "n_train_pairs": 25478,
+  "n_examples_per_epoch": 0,
+  "skipped_too_long": 0,
+  "n_val": 2314,
+  "best_epoch": 0,
+  "best_val_f1": null,
+  "history": [],
+  "train_time_min": 0.0,
+  "test_inference_time_sec": 625.7647173404694,
+  "test_validity": 0.9716585024492652
+}
