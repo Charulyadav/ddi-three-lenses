@@ -1,0 +1,31 @@
+{
+  "run_id": "zeroshot-qwen1.5b",
+  "backend": "hf",
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "few_shot": 0,
+  "prompt_version": "v2",
+  "prompt_style": "full",
+  "split": "test",
+  "seed": 1,
+  "smoke": false,
+  "data_file": "data/processed/ddi_test_instances.jsonl",
+  "train_file": "data/processed/ddi_train_instances.jsonl",
+  "val_file": "data/splits/val_docs.txt",
+  "train_ids": null,
+  "hyperparameters": {
+    "epochs": 0,
+    "lr": 0.0002,
+    "batch_size": 4,
+    "grad_accum": 4,
+    "max_len": 1024,
+    "neg_ratio": 2.0,
+    "lora_r": 16,
+    "lora_alpha": 32,
+    "lora_dropout": 0.05,
+    "warmup": 0.05,
+    "patience": 1,
+    "load_4bit": false,
+    "max_new_tokens": 12
+  },
+  "few_shot_examples": []
+}

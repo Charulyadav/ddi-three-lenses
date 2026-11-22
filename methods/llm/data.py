@@ -220,6 +220,8 @@ def to_pair(rec: dict) -> dict:
     return {
         "instance_id": str(rec[id_key]).strip(),
         "label": _label(rec),
+        "document_id": rec.get("document_id"),
+        "source": rec.get("source"),
         "sentence": sentence,
         "e1": e1, "e2": e2, "e1_text": t1, "e2_text": t2,
         "marked": mark_pair(sentence, e1, e2),
@@ -266,7 +268,8 @@ def load_pairs(path: Path, split: Optional[str] = None) -> tuple[list[dict], lis
             if id_key is None:
                 raise
             msg = str(e).splitlines()[0]
-            pairs.append({"instance_id": str(rec[id_key]).strip(), "label": _label(rec), "sentence": "",
+            pairs.append({"instance_id": str(rec[id_key]).strip(), "label": _label(rec),
+                          "document_id": rec.get("document_id"), "source": rec.get("source"), "sentence": "",
                           "e1": None, "e2": None, "e1_text": None, "e2_text": None,
                           "marked": None, "error": msg})
             problems.append(f"{rec[id_key]}: {msg}")
