@@ -170,7 +170,11 @@ def main():
     set_seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if device.type == "cuda":
-        amp_dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+        # Native bf16 needs compute capability 8+ (A100, L4). is_bf16_supported() also returns
+        # True on T4/P100 via slow emulation, so check the hardware directly; else use fp16.
+        native_bf16 = torch.cuda.get_device_capability()[0] >= 8
+        amp_dtype = torch.bfloat16 if native_bf16 else torch.float16
+        print(f"GPU: {torch.cuda.get_device_name(0)} | mixed precision: {amp_dtype}")
     else:
         amp_dtype = None
         print("WARNING: no GPU found, training will be very slow.")
@@ -286,6 +290,7 @@ def main():
         "train_time_min": train_time / 60, "test_inference_time_sec": infer_time,
         "truncated": {"train": tr_lost, "val": va_lost, "test": te_lost},
         "device": torch.cuda.get_device_name(0) if device.type == "cuda" else "cpu",
+        "amp_dtype": str(amp_dtype),
     }
     with open(os.path.join(args.log_dir, f"{run_id}.json"), "w", encoding="utf-8") as f:
         json.dump(log, f, indent=2)
