@@ -1,0 +1,6 @@
+position,label,instance_id,drug1,drug2,sentence
+1,int,DDI-DrugBank.d225.s9.p0,miconazole,hypoglycemic agents,A potential interaction between oral miconazole and oral hypoglycemic agents leading to severe hypoglycemia has been reported.
+2,advise,DDI-DrugBank.d51.s3.p0,ATROVENT,anticholinergic,Caution is therefore advised in the coadministration of ATROVENT Inhalation Aerosol with other anticholinergic-containing drugs.
+3,mechanism,DDI-DrugBank.d339.s0.p2,carbamazepine,SUPRAX,Carbamazepine: Elevated carbamazepine levels have been reported in postmarketing experience when SUPRAX is administered concomitantly.
+4,negative,DDI-DrugBank.d485.s22.p2,aminoglutethimide,nevirapine,"Example inducers include aminoglutethimide, carbamazepine, nafcillin, nevirapine, phenobarbital, phenytoin, and rifamycins."
+5,effect,DDI-DrugBank.d3.s18.p4,TORADOL,antiepileptic drugs,"Antiepileptic Drugs: Sporadic cases of seizures have been reported during concomitant use of TORADOL and antiepileptic drugs (phenytoin, carbamazepine)."

@@ -1,0 +1,24 @@
+{
+  "run_id": "ft-qwen1.5b_seed1",
+  "ok": true,
+  "problems": [],
+  "test_pairs": 5716,
+  "prediction_rows": 5716,
+  "answers_checked": 5716,
+  "skipped_pairs": 0,
+  "valid_answers": 5716,
+  "invalid_answers": 0,
+  "validity": 1.0,
+  "invalid_reasons": {},
+  "predicted_labels": {
+    "negative": 4463,
+    "effect": 514,
+    "mechanism": 362,
+    "advise": 312,
+    "int": 65
+  },
+  "inference_time_sec": 1722.4,
+  "seconds_per_pair": 0.3013,
+  "train_time_min": 122.8,
+  "gpu": "Tesla T4"
+}
