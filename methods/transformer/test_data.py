@@ -4,7 +4,8 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import build_text, insert_markers, sample_documents, span, split_train_val  # noqa: E402
+from data import (LABELS, apply_lc_subset, build_text, class_weights, insert_markers,  # noqa: E402
+                  length_grouped_batches, sample_documents, span, split_train_val)
 
 SENT = ("Pharmacokinetic properties of abacavir were not altered by the addition of either "
         "lamivudine or zidovudine or the combination of lamivudine and zidovudine. ")
@@ -81,6 +82,54 @@ class TestSplits(unittest.TestCase):
         self.assertEqual([x["instance_id"] for x in val], [x["instance_id"] for x in val_fb])
         self.assertEqual(len(train) + len(val), len(self.data))
         self.assertIn("shared split", note)
+
+    def test_lc_subset_drops_validation_pairs(self):
+        train, val, _ = split_train_val(self.data)
+        lc_ids = {x["instance_id"] for x in self.data[::2]}  # drawn from the FULL training set
+        kept, dropped = apply_lc_subset(train, lc_ids)
+        val_ids = {x["instance_id"] for x in val}
+        self.assertFalse({x["instance_id"] for x in kept} & val_ids)
+        self.assertEqual(dropped, len(lc_ids & val_ids))
+        self.assertEqual(len(kept) + dropped, len(lc_ids))
+
+
+class TestLengthGrouping(unittest.TestCase):
+    def setUp(self):
+        self.lengths = [(i * 37) % 101 + 5 for i in range(1000)]
+
+    def test_every_index_once(self):
+        batches = length_grouped_batches(self.lengths, 16, seed=1)
+        flat = [i for b in batches for i in b]
+        self.assertEqual(sorted(flat), list(range(1000)))
+        self.assertTrue(all(len(b) <= 16 for b in batches))
+
+    def test_less_padding_than_random(self):
+        def padded(batches):
+            return sum(len(b) * max(self.lengths[i] for i in b) for b in batches)
+        grouped = length_grouped_batches(self.lengths, 16, seed=1)
+        import random
+        idx = list(range(1000))
+        random.Random(1).shuffle(idx)
+        plain = [idx[i:i + 16] for i in range(0, 1000, 16)]
+        self.assertLess(padded(grouped), 0.8 * padded(plain))
+
+    def test_seed_controls_order(self):
+        self.assertEqual(length_grouped_batches(self.lengths, 16, 1), length_grouped_batches(self.lengths, 16, 1))
+        self.assertNotEqual(length_grouped_batches(self.lengths, 16, 1), length_grouped_batches(self.lengths, 16, 2))
+
+
+class TestClassWeights(unittest.TestCase):
+    def test_schemes(self):
+        labels = [0] * 80 + [1] * 10 + [2] * 5 + [3] * 4 + [4] * 1
+        bal = class_weights(labels, "balanced")
+        sq = class_weights(labels, "sqrt")
+        self.assertAlmostEqual(bal[0], 100 / (5 * 80))
+        self.assertAlmostEqual(bal[4], 100 / (5 * 1))
+        for b, s in zip(bal, sq):
+            self.assertAlmostEqual(s, b ** 0.5)
+        self.assertEqual(class_weights(labels, "none"), [1.0] * len(LABELS))
+        with self.assertRaises(ValueError):
+            class_weights(labels, "bogus")
 
 
 if __name__ == "__main__":
