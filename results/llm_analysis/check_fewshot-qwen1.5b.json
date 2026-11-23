@@ -1,0 +1,26 @@
+{
+  "run_id": "fewshot-qwen1.5b",
+  "ok": true,
+  "problems": [],
+  "test_pairs": 5716,
+  "prediction_rows": 5716,
+  "answers_checked": 5716,
+  "skipped_pairs": 0,
+  "valid_answers": 5554,
+  "invalid_answers": 162,
+  "validity": 0.9717,
+  "invalid_reasons": {
+    "label not allowed: 'advice'": 162
+  },
+  "predicted_labels": {
+    "mechanism": 4700,
+    "int": 764,
+    "negative": 167,
+    "effect": 66,
+    "advise": 19
+  },
+  "inference_time_sec": 625.8,
+  "seconds_per_pair": 0.1095,
+  "train_time_min": 0.0,
+  "gpu": "NVIDIA L4"
+}

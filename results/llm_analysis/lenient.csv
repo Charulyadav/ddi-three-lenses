@@ -1,0 +1,4 @@
+run,strict_f1,lenient_f1,answers_changed
+zero-shot,0.1382,0.155,149
+few-shot,0.1011,0.1178,162
+LoRA fine-tuned,0.7428,0.7428,0

@@ -20,7 +20,9 @@ All three runs use **one open model** (default `Qwen/Qwen2.5-1.5B-Instruct`, whi
 | `kaggle_llm.ipynb` | the same runs as a Kaggle background job (Save & Run All) |
 | `run_llm.py`, `backends.py` | prompting through an API (`gemini`, `openai`) or the offline `dummy` check |
 | `summarize_logs.py` | validity rate and time per pair for every run |
-| `test_llm.py`, `test_ft_core.py` | tests: `python -m unittest discover -s methods/llm -v` |
+| `check_outputs.py` | Day 3-4 checks: the prediction file, every raw answer re-validated with the Pydantic schema, validity and inference time |
+| `analyze_llm.py` | Day 5 analysis: zero-shot vs few-shot vs fine-tuned (CIs, paired tests, per-label, confusion, validity, sources) into `results/llm_analysis/` |
+| `test_llm.py`, `test_ft_core.py`, `test_analyze_llm.py`, `test_check_outputs.py` | tests: `python -m unittest discover -s methods/llm -v` |
 
 ## Running the open-model experiments (GPU)
 
@@ -43,6 +45,8 @@ python methods/llm/finetune.py --model Qwen/Qwen2.5-1.5B-Instruct --run-id ft-qw
 # score and summarise
 python eval/evaluate.py preds/llm_zeroshot-qwen1.5b.csv preds/llm_fewshot-qwen1.5b.csv preds/llm_ft-qwen1.5b_seed1.csv
 python methods/llm/summarize_logs.py --save
+python methods/llm/check_outputs.py zeroshot-qwen1.5b fewshot-qwen1.5b ft-qwen1.5b_seed1   # writes results/llm_analysis/check_*.json
+python methods/llm/analyze_llm.py          # Day 5 comparison, written to results/llm_analysis/ (day5_summary.md)
 ```
 
 On a Colab T4, prefix the commands with `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` and run `pip uninstall -y torchao` first (Colab's preinstalled version is too old for current `peft`).
