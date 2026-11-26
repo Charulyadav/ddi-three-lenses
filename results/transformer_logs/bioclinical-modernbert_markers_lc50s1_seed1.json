@@ -1,0 +1,105 @@
+{
+  "run_id": "bioclinical-modernbert_markers_lc50s1_seed1",
+  "hf_id": "thomas-sounack/BioClinical-ModernBERT-base",
+  "args": {
+    "model": "bioclinical-modernbert",
+    "input": "markers",
+    "train": null,
+    "test": null,
+    "val_file": "data/splits/val_docs.txt",
+    "lc_pct": 50,
+    "lc_seed": 1,
+    "lc_dir": "data/splits",
+    "max_train": null,
+    "lr": 5e-05,
+    "batch_size": 16,
+    "epochs": 5,
+    "patience": 2,
+    "max_len": 512,
+    "class_weight": "balanced",
+    "group_by_length": true,
+    "warmup": 0.1,
+    "seed": 1,
+    "tag": null,
+    "preds_dir": "/kaggle/working/ddi_runs/preds/transformer_analysis",
+    "log_dir": "/kaggle/working/ddi_runs/results/transformer_logs",
+    "extra_eval": [],
+    "analysis_dir": "/kaggle/working/ddi_runs/preds/transformer_analysis",
+    "skip_if_done": true
+  },
+  "validation": "shared split from data/splits/val_docs.txt",
+  "n_train": 12771,
+  "n_val": 2314,
+  "n_test": 5716,
+  "n_params": 149027333,
+  "train_sizes": {
+    "train_after_val_split": 25478,
+    "lc_file": "data/splits/lc_50_seed1.txt",
+    "lc_listed": 13897,
+    "lc_dropped_in_val_docs": 1126,
+    "train_used": 12771,
+    "train_labels": {
+      "negative": 10945,
+      "mechanism": 602,
+      "effect": 764,
+      "advise": 376,
+      "int": 84
+    }
+  },
+  "class_weights": {
+    "negative": 0.23336683417085427,
+    "mechanism": 4.242857142857143,
+    "effect": 3.343193717277487,
+    "advise": 6.7930851063829785,
+    "int": 30.40714285714286
+  },
+  "best_epoch": 5,
+  "best_val_f1": 0.6666666666666666,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 1.3597274809104165,
+      "val_p": 0.21832358674463936,
+      "val_r": 0.5476772616136919,
+      "val_f1": 0.3121951219512195
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.7281297560682888,
+      "val_p": 0.5257270693512305,
+      "val_r": 0.5745721271393643,
+      "val_f1": 0.5490654205607477
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.3811994320448126,
+      "val_p": 0.47753743760399336,
+      "val_r": 0.7017114914425427,
+      "val_f1": 0.5683168316831683
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.1832584367547032,
+      "val_p": 0.6,
+      "val_r": 0.6454767726161369,
+      "val_f1": 0.6219081272084805
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.06598271911557288,
+      "val_p": 0.6811224489795918,
+      "val_r": 0.6528117359413202,
+      "val_f1": 0.6666666666666666
+    }
+  ],
+  "train_time_min": 14.151467374960582,
+  "test_inference_time_sec": 14.42043399810791,
+  "truncated": {
+    "train": 0,
+    "val": 0,
+    "test": 0
+  },
+  "device": "Tesla T4",
+  "amp_dtype": "torch.float16",
+  "extra_eval": {}
+}
