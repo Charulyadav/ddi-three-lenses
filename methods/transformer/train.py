@@ -30,7 +30,7 @@ from transformers import AutoModel, AutoTokenizer, get_linear_schedule_with_warm
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from data import (L2I, LABELS, MARKERS, PLACEHOLDERS, POSITIVE, LengthGroupedSampler,  # noqa: E402
                   apply_lc_subset, build_text, class_weights, find_file, lc_file, load_id_file,
-                  read_jsonl, split_train_val)
+                  make_run_id, read_jsonl, split_train_val)
 
 DEFAULT_VAL_FILE = "data/splits/val_docs.txt"
 
@@ -119,6 +119,17 @@ def predict(model, loader_and_order, device, amp_dtype):
     return preds
 
 
+def write_preds(path, insts, preds, run_id):
+    """Team-format predictions file: instance_id,gold,pred,method,run_id."""
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["instance_id", "gold", "pred", "method", "run_id"])
+        for inst, p in zip(insts, preds):
+            w.writerow([inst["instance_id"], inst["label"], LABELS[p], "transformer", run_id])
+    return path
+
+
 def micro_f1(gold, pred):
     p, r, f, _ = precision_recall_fscore_support(gold, pred, labels=POS_IDS, average="micro", zero_division=0)
     return p, r, f
@@ -151,18 +162,23 @@ def main():
     ap.add_argument("--tag", default=None, help="prefix for the run ID, e.g. smoke or lr3e-5")
     ap.add_argument("--preds_dir", default="preds")
     ap.add_argument("--log_dir", default="results/transformer_logs")
+    ap.add_argument("--extra_eval", action="append", default=[], metavar="NAME=PATH",
+                    help="also predict on this instance file with the final model (e.g. nameswap=data/analysis/"
+                         "name_swap_test.jsonl); written to --analysis_dir as transformer_<run_id>_<NAME>.csv")
+    ap.add_argument("--analysis_dir", default="preds/transformer_analysis")
     ap.add_argument("--skip_if_done", action="store_true",
                     help="exit if this run's log already exists (resume a sweep after a Colab disconnect)")
     args = ap.parse_args()
 
     hf_id = MODELS.get(args.model, args.model)
     short = args.model if args.model in MODELS else args.model.split("/")[-1].lower()
-    parts = ([args.tag] if args.tag else []) + [short, args.input]
-    if args.lc_pct < 100:
-        parts.append(f"lc{args.lc_pct}s{args.lc_seed}")
-    if args.class_weight != "balanced":
-        parts.append(f"cw-{args.class_weight}")
-    run_id = "_".join(parts) + f"_seed{args.seed}"
+    run_id = make_run_id(short, args.input, args.seed, args.lc_pct, args.lc_seed, args.class_weight, args.tag)
+    extra = []
+    for spec in args.extra_eval:
+        name, sep, path = spec.partition("=")
+        if not sep or not name or not os.path.exists(path):
+            raise SystemExit(f"--extra_eval expects NAME=PATH to an existing file, got: {spec}")
+        extra.append((name, path))
     if args.skip_if_done and os.path.exists(os.path.join(args.log_dir, f"{run_id}.json")):
         print(f"skip: {run_id} already finished (log exists in {args.log_dir})")
         return
@@ -273,13 +289,18 @@ def main():
         torch.cuda.synchronize()
     infer_time = time.time() - t1
 
-    os.makedirs(args.preds_dir, exist_ok=True)
-    pred_path = os.path.join(args.preds_dir, f"transformer_{run_id}.csv")
-    with open(pred_path, "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        w.writerow(["instance_id", "gold", "pred", "method", "run_id"])
-        for inst, p in zip(test, te_pred):
-            w.writerow([inst["instance_id"], inst["label"], LABELS[p], "transformer", run_id])
+    pred_path = write_preds(os.path.join(args.preds_dir, f"transformer_{run_id}.csv"), test, te_pred, run_id)
+
+    # ---------- extra evaluation sets (e.g. name-swapped test set), same final model ----------
+    extra_info = {}
+    for name, path in extra:
+        insts = read_jsonl(path)
+        items, lost = encode(insts, tok, args.input, args.max_len)
+        preds = predict(model, eval_loader(items, collate), device, amp_dtype)
+        out = write_preds(os.path.join(args.analysis_dir, f"transformer_{run_id}_{name}.csv"), insts, preds,
+                          f"{run_id}_{name}")
+        extra_info[name] = {"path": path, "n": len(insts), "truncated": lost, "pred_file": out}
+        print(f"extra eval '{name}': {len(insts)} pairs -> {out}")
 
     os.makedirs(args.log_dir, exist_ok=True)
     log = {
@@ -290,7 +311,7 @@ def main():
         "train_time_min": train_time / 60, "test_inference_time_sec": infer_time,
         "truncated": {"train": tr_lost, "val": va_lost, "test": te_lost},
         "device": torch.cuda.get_device_name(0) if device.type == "cuda" else "cpu",
-        "amp_dtype": str(amp_dtype),
+        "amp_dtype": str(amp_dtype), "extra_eval": extra_info,
     }
     with open(os.path.join(args.log_dir, f"{run_id}.json"), "w", encoding="utf-8") as f:
         json.dump(log, f, indent=2)

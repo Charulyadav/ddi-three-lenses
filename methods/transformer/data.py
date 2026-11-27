@@ -191,3 +191,14 @@ def class_weights(labels, scheme="balanced"):
     if scheme == "sqrt":
         return [w ** 0.5 for w in balanced]
     raise ValueError(f"Unknown class weight scheme: {scheme}")
+
+
+def make_run_id(short, mode, seed, lc_pct=100, lc_seed=1, class_weight="balanced", tag=None):
+    """Run ID used for prediction and log file names:
+    [tag_]<model>_<input>[_lc<pct>s<lcseed>][_cw-<scheme>]_seed<N>"""
+    parts = ([tag] if tag else []) + [short, mode]
+    if lc_pct < 100:
+        parts.append(f"lc{lc_pct}s{lc_seed}")
+    if class_weight != "balanced":
+        parts.append(f"cw-{class_weight}")
+    return "_".join(parts) + f"_seed{seed}"

@@ -1,0 +1,111 @@
+{
+  "run_id": "modernbert_markers_seed3",
+  "hf_id": "answerdotai/ModernBERT-base",
+  "args": {
+    "model": "modernbert",
+    "input": "markers",
+    "train": null,
+    "test": null,
+    "val_file": "data/splits/val_docs.txt",
+    "lc_pct": 100,
+    "lc_seed": 1,
+    "lc_dir": "data/splits",
+    "max_train": null,
+    "lr": 5e-05,
+    "batch_size": 16,
+    "epochs": 5,
+    "patience": 2,
+    "max_len": 512,
+    "class_weight": "balanced",
+    "group_by_length": true,
+    "warmup": 0.1,
+    "seed": 3,
+    "tag": null,
+    "preds_dir": "/kaggle/working/ddi_runs/preds",
+    "log_dir": "/kaggle/working/ddi_runs/results/transformer_logs",
+    "extra_eval": [
+      "nameswap=data/analysis/name_swap_test.jsonl"
+    ],
+    "analysis_dir": "/kaggle/working/ddi_runs/preds/transformer_analysis",
+    "skip_if_done": true
+  },
+  "validation": "shared split from data/splits/val_docs.txt",
+  "n_train": 25478,
+  "n_val": 2314,
+  "n_test": 5716,
+  "n_params": 149027333,
+  "train_sizes": {
+    "train_after_val_split": 25478,
+    "train_used": 25478,
+    "train_labels": {
+      "negative": 21866,
+      "mechanism": 1194,
+      "effect": 1507,
+      "advise": 744,
+      "int": 167
+    }
+  },
+  "class_weights": {
+    "negative": 0.23303759260953077,
+    "mechanism": 4.2676716917922946,
+    "effect": 3.381287325812873,
+    "advise": 6.848924731182795,
+    "int": 30.5125748502994
+  },
+  "best_epoch": 4,
+  "best_val_f1": 0.6717363751584284,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 1.1691558446981967,
+      "val_p": 0.3519061583577713,
+      "val_r": 0.58679706601467,
+      "val_f1": 0.4399633363886343
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.5206008664853092,
+      "val_p": 0.4844517184942717,
+      "val_r": 0.7237163814180929,
+      "val_f1": 0.5803921568627451
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.2580498856243007,
+      "val_p": 0.591002044989775,
+      "val_r": 0.706601466992665,
+      "val_f1": 0.643652561247216
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.1394175757004399,
+      "val_p": 0.6973684210526315,
+      "val_r": 0.6479217603911981,
+      "val_f1": 0.6717363751584284
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.04775951522065464,
+      "val_p": 0.692722371967655,
+      "val_r": 0.628361858190709,
+      "val_f1": 0.658974358974359
+    }
+  ],
+  "train_time_min": 27.80896045366923,
+  "test_inference_time_sec": 14.323929786682129,
+  "truncated": {
+    "train": 0,
+    "val": 0,
+    "test": 0
+  },
+  "device": "Tesla T4",
+  "amp_dtype": "torch.float16",
+  "extra_eval": {
+    "nameswap": {
+      "path": "data/analysis/name_swap_test.jsonl",
+      "n": 5716,
+      "truncated": 0,
+      "pred_file": "/kaggle/working/ddi_runs/preds/transformer_analysis/transformer_modernbert_markers_seed3_nameswap.csv"
+    }
+  }
+}

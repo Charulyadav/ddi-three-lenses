@@ -1,0 +1,111 @@
+{
+  "run_id": "bioclinical-modernbert_markers_seed5",
+  "hf_id": "thomas-sounack/BioClinical-ModernBERT-base",
+  "args": {
+    "model": "bioclinical-modernbert",
+    "input": "markers",
+    "train": null,
+    "test": null,
+    "val_file": "data/splits/val_docs.txt",
+    "lc_pct": 100,
+    "lc_seed": 1,
+    "lc_dir": "data/splits",
+    "max_train": null,
+    "lr": 5e-05,
+    "batch_size": 16,
+    "epochs": 5,
+    "patience": 2,
+    "max_len": 512,
+    "class_weight": "balanced",
+    "group_by_length": true,
+    "warmup": 0.1,
+    "seed": 5,
+    "tag": null,
+    "preds_dir": "/kaggle/working/ddi_runs/preds",
+    "log_dir": "/kaggle/working/ddi_runs/results/transformer_logs",
+    "extra_eval": [
+      "nameswap=data/analysis/name_swap_test.jsonl"
+    ],
+    "analysis_dir": "/kaggle/working/ddi_runs/preds/transformer_analysis",
+    "skip_if_done": true
+  },
+  "validation": "shared split from data/splits/val_docs.txt",
+  "n_train": 25478,
+  "n_val": 2314,
+  "n_test": 5716,
+  "n_params": 149027333,
+  "train_sizes": {
+    "train_after_val_split": 25478,
+    "train_used": 25478,
+    "train_labels": {
+      "negative": 21866,
+      "mechanism": 1194,
+      "effect": 1507,
+      "advise": 744,
+      "int": 167
+    }
+  },
+  "class_weights": {
+    "negative": 0.23303759260953077,
+    "mechanism": 4.2676716917922946,
+    "effect": 3.381287325812873,
+    "advise": 6.848924731182795,
+    "int": 30.5125748502994
+  },
+  "best_epoch": 4,
+  "best_val_f1": 0.8457831325301205,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 0.8506273012723458,
+      "val_p": 0.6770186335403726,
+      "val_r": 0.7995110024449877,
+      "val_f1": 0.7331838565022422
+    },
+    {
+      "epoch": 2,
+      "train_loss": 0.24462778219170744,
+      "val_p": 0.8154205607476636,
+      "val_r": 0.8533007334963325,
+      "val_f1": 0.8339307048984468
+    },
+    {
+      "epoch": 3,
+      "train_loss": 0.10631741046977976,
+      "val_p": 0.8215962441314554,
+      "val_r": 0.8557457212713936,
+      "val_f1": 0.8383233532934131
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.053241073162816815,
+      "val_p": 0.833729216152019,
+      "val_r": 0.8581907090464548,
+      "val_f1": 0.8457831325301205
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.031976015306684556,
+      "val_p": 0.8381642512077294,
+      "val_r": 0.8484107579462102,
+      "val_f1": 0.8432563791008505
+    }
+  ],
+  "train_time_min": 27.74931908448537,
+  "test_inference_time_sec": 14.40702199935913,
+  "truncated": {
+    "train": 0,
+    "val": 0,
+    "test": 0
+  },
+  "device": "Tesla T4",
+  "amp_dtype": "torch.float16",
+  "extra_eval": {
+    "nameswap": {
+      "path": "data/analysis/name_swap_test.jsonl",
+      "n": 5716,
+      "truncated": 0,
+      "pred_file": "/kaggle/working/ddi_runs/preds/transformer_analysis/transformer_bioclinical-modernbert_markers_seed5_nameswap.csv"
+    }
+  }
+}
