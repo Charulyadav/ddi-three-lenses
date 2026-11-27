@@ -143,7 +143,7 @@ Our classical models beat the 2013 challenge winner and match the best published
     --runs transformer:<run_id or seed group> classical:xgboost_weighted llm:<run_id>
 ```
 
-- A seed group (e.g. `transformer:bioclinical-modernbert`) expands to all its `_seed<N>` files. Significance is tested for each seed. The pattern and ensemble analyses use the first seed.
+- A seed group (e.g. `transformer:bioclinical-modernbert`) expands to all its `_seed<N>` files. Significance is tested for each seed. The pattern and ensemble analyses use the seed with the median test F1, so neither the luckiest nor the unluckiest seed drives them.
 - Files are checked with `eval/evaluate.py` (format and coverage) before anything is scored.
 - Outputs go to `results/comparison/`:
   - `bootstrap_ci.csv` and `significance.csv`: CIs and paired bootstrap tests between methods, at pair and document level

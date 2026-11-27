@@ -7,7 +7,8 @@ to every preds/<method>_<group>_seed<N>.csv, and each seed is tested separately.
   1. significance  95% bootstrap CI of micro F1 per run (pair- and document-level)
                    and paired bootstrap tests for every pair of methods
                    (methods/classical/stats.py, same metric as eval/evaluate.py).
-  2. who_is_right  for every test pair, which methods get it right: counts per
+  2. who_is_right  (one run per method; for a seed group, the median-F1 seed)
+                   for every test pair, which methods get it right: counts per
                    pattern (all / two / one / none), per gold label, plus lists of
                    the pairs only one method gets right and that no method gets right;
                    pairwise agreement (raw and Cohen's kappa); F1 per method on the
@@ -127,16 +128,22 @@ def significance(preds, ids, gold, docs, out, n_boot):
     write_csv(os.path.join(out, "significance.csv"), tests)
 
 
-def pick_one_per_method(preds):
-    """For pattern/ensemble analyses: one run per method (first seed of a group)."""
-    chosen = {}
+def pick_one_per_method(preds, ids, gold):
+    """For pattern/ensemble analyses: one run per method. With several seeds, the seed
+    with the median test micro F1 (lower median for an even count) represents the
+    group, so neither the luckiest nor the unluckiest seed drives the analysis."""
+    by_method = {}
     for k in preds:
-        chosen.setdefault(k.split(":")[0], k)
+        by_method.setdefault(k.split(":")[0], []).append(k)
+    chosen = {}
+    for m, runs in by_method.items():
+        ranked = sorted(runs, key=lambda k: micro_scores(gold, [preds[k][i] for i in ids])["f1"])
+        chosen[m] = ranked[(len(ranked) - 1) // 2]
     return chosen
 
 
 def who_is_right(preds, test, parsed, ids, out):
-    chosen = pick_one_per_method(preds)
+    chosen = pick_one_per_method(preds, ids, [test[i]["label"] for i in ids])
     methods = list(chosen)
     print("  runs used:", ", ".join(chosen.values()))
     right = {m: {i: preds[chosen[m]][i] == test[i]["label"] for i in ids} for m in methods}

@@ -1,0 +1,48 @@
+scope,pattern,pairs,share
+all pairs,all right,4836,0.846
+all pairs,only transformer + llm right,252,0.0441
+all pairs,only transformer + classical right,251,0.0439
+all pairs,all wrong,149,0.0261
+all pairs,only llm right,82,0.0143
+all pairs,only transformer right,58,0.0101
+all pairs,only classical + llm right,56,0.0098
+all pairs,only classical right,32,0.0056
+gold interactions,all right,578,0.5904
+gold interactions,only transformer + llm right,134,0.1369
+gold interactions,all wrong,106,0.1083
+gold interactions,only llm right,76,0.0776
+gold interactions,only classical + llm right,41,0.0419
+gold interactions,only transformer right,26,0.0266
+gold interactions,only transformer + classical right,10,0.0102
+gold interactions,only classical right,8,0.0082
+gold mechanism,all right,183,0.606
+gold mechanism,all wrong,34,0.1126
+gold mechanism,only transformer + llm right,27,0.0894
+gold mechanism,only llm right,26,0.0861
+gold mechanism,only classical + llm right,16,0.053
+gold mechanism,only transformer right,10,0.0331
+gold mechanism,only classical right,3,0.0099
+gold mechanism,only transformer + classical right,3,0.0099
+gold effect,all right,220,0.6111
+gold effect,only transformer + llm right,66,0.1833
+gold effect,only llm right,33,0.0917
+gold effect,all wrong,19,0.0528
+gold effect,only transformer right,10,0.0278
+gold effect,only classical + llm right,6,0.0167
+gold effect,only transformer + classical right,4,0.0111
+gold effect,only classical right,2,0.0056
+gold advise,all right,146,0.6606
+gold advise,only transformer + llm right,32,0.1448
+gold advise,only classical + llm right,18,0.0814
+gold advise,only llm right,12,0.0543
+gold advise,all wrong,10,0.0452
+gold advise,only transformer + classical right,2,0.009
+gold advise,only transformer right,1,0.0045
+gold int,all wrong,43,0.4479
+gold int,all right,29,0.3021
+gold int,only transformer + llm right,9,0.0938
+gold int,only transformer right,5,0.0521
+gold int,only llm right,5,0.0521
+gold int,only classical right,3,0.0312
+gold int,only transformer + classical right,1,0.0104
+gold int,only classical + llm right,1,0.0104

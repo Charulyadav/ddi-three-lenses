@@ -1,0 +1,4 @@
+a,b,agreement,cohen_kappa
+transformer:bioclinical-modernbert_markers_seed4,classical:xgboost_weighted,0.9276,0.748
+transformer:bioclinical-modernbert_markers_seed4,llm:ft-qwen1.5b_seed1,0.9183,0.7547
+classical:xgboost_weighted,llm:ft-qwen1.5b_seed1,0.8859,0.6585

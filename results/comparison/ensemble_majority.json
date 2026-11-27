@@ -1,0 +1,11 @@
+{
+  "members": [
+    "transformer:bioclinical-modernbert_markers_seed4",
+    "classical:xgboost_weighted",
+    "llm:ft-qwen1.5b_seed1"
+  ],
+  "tie_break": "transformer:bioclinical-modernbert_markers_seed4",
+  "micro_p": 0.8184713375796179,
+  "micro_r": 0.7875383043922369,
+  "micro_f1": 0.8027069234773555
+}
