@@ -1,0 +1,3 @@
+group,n_seeds,seeds,p_mean,p_std,r_mean,r_std,f1_mean,f1_std,f1_mechanism_mean,f1_mechanism_std,f1_effect_mean,f1_effect_std,f1_advise_mean,f1_advise_std,f1_int_mean,f1_int_std,max_epochs,best_epochs
+modernbert_markers,3,1 2 3,0.6719,0.0233,0.6061,0.0386,0.6369,0.0269,0.6233,0.0469,0.6334,0.0307,0.7094,0.0011,0.4838,0.0571,5,5 5 4
+ep10_modernbert_markers,3,1 2 3,0.7321,0.0289,0.6871,0.0205,0.7088,0.0221,0.7152,0.021,0.71,0.0302,0.7593,0.0345,0.5268,0.0434,10,5 9 9
