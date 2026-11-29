@@ -1,0 +1,4 @@
+run_id,precision,recall,micro_f1,correct_interactions,missed,false_alarm,wrong_type
+zeroshot-qwen1.5b,0.0833,0.4055,0.1382,397,204,3992,378
+fewshot-qwen1.5b,0.0595,0.3371,0.1011,330,65,4635,584
+ft-qwen1.5b_seed1,0.6616,0.8468,0.7428,829,66,340,84

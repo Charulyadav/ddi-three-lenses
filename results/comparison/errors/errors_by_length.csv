@@ -1,0 +1,5 @@
+bucket,pairs,interactions,f1_classical,f1_transformer,f1_llm,missed_classical,false_alarm_classical,wrong_type_classical,missed_transformer,false_alarm_transformer,wrong_type_transformer,missed_llm,false_alarm_llm,wrong_type_llm
+<25 words,1781,493,0.7502,0.8279,0.8229,81,116,29,50,52,34,17,132,23
+25-39 words,2427,350,0.6175,0.7485,0.6675,92,56,53,57,25,43,25,128,57
+40-54 words,897,80,0.4571,0.6512,0.7556,47,27,1,37,6,1,9,29,3
+55+ words,611,56,0.4533,0.8624,0.5405,37,0,2,8,5,1,15,51,1
