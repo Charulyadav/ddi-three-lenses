@@ -1,0 +1,33 @@
+method,run_id,status,values_checked,max_difference,details
+classical,logreg_weighted,ok,9,0.0,
+classical,linsvm_weighted,ok,9,0.0,
+classical,xgboost_weighted,ok,9,0.0,
+transformer,bioclinical-modernbert_markers_seed1,ok,9,0.0,
+transformer,bioclinical-modernbert_markers_seed2,ok,9,0.0,
+transformer,bioclinical-modernbert_markers_seed3,ok,9,0.0,
+transformer,bioclinical-modernbert_markers_seed4,ok,9,0.0,
+transformer,bioclinical-modernbert_markers_seed5,ok,9,0.0,f1_ci_high differs by 0.0016
+transformer,bioclinical-modernbert_markers_mean5,ok,8,0.0,
+transformer,bioclinical-modernbert_placeholder_seed1,ok,9,0.0,f1_ci_high differs by 0.0011
+transformer,bioclinical-modernbert_placeholder_seed2,ok,9,0.0,f1_ci_high differs by 0.0011
+transformer,bioclinical-modernbert_placeholder_seed3,ok,9,0.0,f1_ci_low differs by 0.0015; f1_ci_high differs by 0.0014
+transformer,bioclinical-modernbert_placeholder_mean3,ok,8,0.0,
+transformer,bert_markers_seed1,ok,9,0.0,f1_ci_low differs by 0.0011; f1_ci_high differs by 0.0010
+transformer,bert_markers_seed2,ok,9,0.0,
+transformer,bert_markers_seed3,ok,9,0.0,f1_ci_high differs by 0.0021
+transformer,bert_markers_mean3,ok,8,0.0,
+transformer,biobert_markers_seed1,ok,9,0.0,f1_ci_low differs by 0.0015; f1_ci_high differs by 0.0006
+transformer,biobert_markers_seed2,ok,9,0.0,f1_ci_low differs by 0.0015; f1_ci_high differs by 0.0018
+transformer,biobert_markers_seed3,ok,9,0.0,f1_ci_low differs by 0.0024
+transformer,biobert_markers_mean3,ok,8,0.0,
+transformer,modernbert_markers_seed1,ok,9,0.0,f1_ci_low differs by 0.0007
+transformer,modernbert_markers_seed2,ok,9,0.0,f1_ci_high differs by 0.0013
+transformer,modernbert_markers_seed3,ok,9,0.0,f1_ci_low differs by 0.0012
+transformer,modernbert_markers_mean3,ok,8,0.0,
+transformer,ep10_modernbert_markers_seed1,ok,9,0.0,f1_ci_low differs by 0.0006
+transformer,ep10_modernbert_markers_seed2,ok,9,0.0,f1_ci_low differs by 0.0015; f1_ci_high differs by 0.0029
+transformer,ep10_modernbert_markers_seed3,ok,9,0.0,
+transformer,ep10_modernbert_markers_mean3,ok,8,0.0,
+llm,zeroshot-qwen1.5b,ok,9,0.0,
+llm,fewshot-qwen1.5b,ok,9,0.0,
+llm,ft-qwen1.5b_seed1,ok,9,0.0,

@@ -1,0 +1,5 @@
+bucket,pairs,interactions,f1_classical,f1_transformer,f1_llm,missed_classical,false_alarm_classical,wrong_type_classical,missed_transformer,false_alarm_transformer,wrong_type_transformer,missed_llm,false_alarm_llm,wrong_type_llm
+2 drugs,334,178,0.7967,0.8618,0.8727,18,31,13,10,23,9,3,32,7
+3-4 drugs,1257,320,0.7032,0.8553,0.7627,77,94,12,41,30,10,17,127,17
+5-7 drugs,1353,239,0.6469,0.7841,0.7549,78,39,19,41,17,20,22,58,23
+8+ drugs,2772,242,0.5379,0.6425,0.6209,84,35,41,60,18,40,24,123,37

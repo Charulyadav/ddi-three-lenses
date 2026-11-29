@@ -1,0 +1,4 @@
+method,precision,recall,micro_f1,correct_interactions,errors,missed,false_alarm,wrong_type,only_this_method_wrong,only_this_method_missed,only_this_method_false_alarm,only_this_method_wrong_type,all_methods_wrong,all_methods_wrong_missed,all_methods_wrong_false_alarm,all_methods_wrong_wrong_type
+classical,0.6916,0.6507,0.6705,637,541,257,199,85,252,110,118,24,149,55,43,51
+transformer,0.8175,0.7640,0.7899,748,319,152,88,79,56,30,15,11,149,51,43,55
+llm,0.6616,0.8468,0.7428,829,490,66,340,84,251,6,241,4,149,42,43,64

@@ -55,10 +55,19 @@ from eval.evaluate import micro_f1, micro_scores, per_label_scores, confusion
 micro_f1(gold_list, pred_list)   # fast enough for bootstrap resampling
 ```
 
+## Checking the master results table
+
+```bash
+python eval/check_master.py                              # every row against preds/
+python eval/check_master.py --out results/master_check.csv
+```
+
+For every row of `results/master_results.csv`, `check_master.py` rescores the matching file in `preds/` with this script and compares micro P/R/F1 and per-type F1. For `<group>_mean<N>` rows it compares the seed means, the seed count, and the micro F1 std written in the notes. It also recomputes the CIs with `methods/classical/stats.py` (seed 0, 2,000 resamples). CI endpoints move by about 0.002 with another random draw, so differences up to 0.004 count as bootstrap noise. It lists any predictions file without a row and any row without a file, and exits with 1 when something needs attention. Smoke and check runs are skipped, as in `.gitignore`.
+
 ## Tests
 
 ```bash
-python -m unittest discover -s eval -v
+python -m unittest discover -s eval -v      # 30 tests, including check_master.py
 ```
 
 `eval/examples/` holds made-up files in the team format. The ten-row worked example (`llm_worked-example.csv`) must give P = 0.571, R = 0.667, F1 = 0.615.
