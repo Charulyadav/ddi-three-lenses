@@ -1,0 +1,154 @@
+{
+  "run_id": "steps_bioclinical-modernbert_markers_lc25s1_seed1",
+  "hf_id": "thomas-sounack/BioClinical-ModernBERT-base",
+  "args": {
+    "model": "bioclinical-modernbert",
+    "input": "markers",
+    "train": null,
+    "test": null,
+    "val_file": "data/splits/val_docs.txt",
+    "lc_pct": 25,
+    "lc_seed": 1,
+    "lc_dir": "data/splits",
+    "max_train": null,
+    "lr": 5e-05,
+    "batch_size": 16,
+    "epochs": 20,
+    "patience": 2,
+    "max_len": 512,
+    "class_weight": "balanced",
+    "group_by_length": true,
+    "warmup": 0.1,
+    "seed": 1,
+    "tag": "steps",
+    "preds_dir": "/kaggle/working/ddi_runs/preds/transformer_analysis",
+    "log_dir": "/kaggle/working/ddi_runs/results/transformer_logs",
+    "extra_eval": [],
+    "analysis_dir": "/kaggle/working/ddi_runs/preds/transformer_analysis",
+    "skip_if_done": true
+  },
+  "validation": "shared split from data/splits/val_docs.txt",
+  "n_train": 6358,
+  "n_val": 2314,
+  "n_test": 5716,
+  "n_params": 149027333,
+  "train_sizes": {
+    "train_after_val_split": 25478,
+    "lc_file": "data/splits/lc_25_seed1.txt",
+    "lc_listed": 6948,
+    "lc_dropped_in_val_docs": 590,
+    "train_used": 6358,
+    "train_labels": {
+      "negative": 5450,
+      "mechanism": 305,
+      "effect": 378,
+      "advise": 182,
+      "int": 43
+    }
+  },
+  "class_weights": {
+    "negative": 0.2333211009174312,
+    "mechanism": 4.169180327868853,
+    "effect": 3.364021164021164,
+    "advise": 6.986813186813187,
+    "int": 29.572093023255814
+  },
+  "best_epoch": 10,
+  "best_val_f1": 0.6560587515299877,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 1.5820951086699193,
+      "val_p": 0.09026128266033254,
+      "val_r": 0.18581907090464547,
+      "val_f1": 0.12150279776179057
+    },
+    {
+      "epoch": 2,
+      "train_loss": 1.4371631720680866,
+      "val_p": 0.20491803278688525,
+      "val_r": 0.18337408312958436,
+      "val_f1": 0.1935483870967742
+    },
+    {
+      "epoch": 3,
+      "train_loss": 1.1716823750146423,
+      "val_p": 0.35671342685370744,
+      "val_r": 0.4352078239608802,
+      "val_f1": 0.3920704845814978
+    },
+    {
+      "epoch": 4,
+      "train_loss": 0.7649568844568585,
+      "val_p": 0.3564356435643564,
+      "val_r": 0.5281173594132029,
+      "val_f1": 0.42561576354679803
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.438575293438091,
+      "val_p": 0.45869947275922673,
+      "val_r": 0.6381418092909535,
+      "val_f1": 0.5337423312883436
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.2675121858931209,
+      "val_p": 0.5777777777777777,
+      "val_r": 0.5721271393643031,
+      "val_f1": 0.5749385749385749
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.15282465036760406,
+      "val_p": 0.6014319809069213,
+      "val_r": 0.6161369193154034,
+      "val_f1": 0.6086956521739131
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.06885140772703835,
+      "val_p": 0.5425531914893617,
+      "val_r": 0.6234718826405868,
+      "val_f1": 0.5802047781569966
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.027049908959755137,
+      "val_p": 0.6229116945107399,
+      "val_r": 0.6381418092909535,
+      "val_f1": 0.6304347826086957
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.01705952294351485,
+      "val_p": 0.6568627450980392,
+      "val_r": 0.6552567237163814,
+      "val_f1": 0.6560587515299877
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.012511443179137422,
+      "val_p": 0.6818181818181818,
+      "val_r": 0.58679706601467,
+      "val_f1": 0.6307490144546649
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.01862013407325286,
+      "val_p": 0.6666666666666666,
+      "val_r": 0.6405867970660146,
+      "val_f1": 0.6533665835411472
+    }
+  ],
+  "train_time_min": 16.874664692083993,
+  "test_inference_time_sec": 12.429753541946411,
+  "truncated": {
+    "train": 0,
+    "val": 0,
+    "test": 0
+  },
+  "device": "Tesla T4",
+  "amp_dtype": "torch.float16",
+  "extra_eval": {}
+}

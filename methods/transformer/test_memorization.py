@@ -5,7 +5,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from data import insert_markers, make_run_id  # noqa: E402
+from data import insert_markers, make_run_id, matched_step_epochs  # noqa: E402
 from memorization import (coverage, interaction_pairs, make_swap_set, name_vocab,  # noqa: E402
                           swap_instance, target_names)
 
@@ -105,6 +105,14 @@ class TestRunId(unittest.TestCase):
                          "bioclinical-modernbert_markers_lc25s2_seed2")
         self.assertEqual(make_run_id("m", "placeholder", 3, class_weight="sqrt", tag="tune"),
                          "tune_m_placeholder_cw-sqrt_seed3")
+        self.assertEqual(make_run_id("bioclinical-modernbert", "markers", 1, lc_pct=10, lc_seed=1, tag="steps"),
+                         "steps_bioclinical-modernbert_markers_lc10s1_seed1")
+
+
+class TestMatchedStepEpochs(unittest.TestCase):
+    def test_same_steps_as_full_run(self):
+        self.assertEqual([matched_step_epochs(p) for p in (10, 25, 50, 100)], [50, 20, 10, 5])
+        self.assertEqual(matched_step_epochs(50, full_epochs=4), 8)
 
 
 if __name__ == "__main__":

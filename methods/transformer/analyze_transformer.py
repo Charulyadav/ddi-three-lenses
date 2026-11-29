@@ -4,7 +4,9 @@ Writes to results/transformer_analysis/:
   summary_by_group.csv      every transformer seed group in preds/: mean/std of micro P/R/F1 and per-class F1
   two_by_two.csv            architecture x domain (4 models, entity markers)
   markers_vs_placeholders.csv
-  learning_curve.csv        main model on the shared subsets (preds/transformer_analysis/*_lc*), plus 100%
+  learning_curve.csv        main model on the shared subsets (preds/transformer_analysis/*_lc*), plus 100%,
+                            for two protocols: fixed 5 epochs, and matched optimizer steps (tag "steps")
+  epochs_check.csv          same model and seeds with 5 vs 10 max epochs (tag "ep10"), if those runs exist
   coverage_buckets.csv      F1 by how many target drugs were seen in training, for EVERY run in preds/
                             (classical, transformer, LLM), with 95% bootstrap CIs
   name_swap.csv             prediction flips and F1 change on the name-swapped test set
@@ -45,6 +47,8 @@ TWO_BY_TWO = [  # (model key, architecture, domain)
     ("bert", "BERT", "general"), ("biobert", "BERT", "biomedical"),
     ("modernbert", "ModernBERT", "general"), ("bioclinical-modernbert", "ModernBERT", "biomedical")]
 SEED_RE = re.compile(r"_seed(\d+)$")
+LC_PROTOCOLS = [("fixed 5 epochs", ""), ("matched steps", "steps_")]  # (name, run ID prefix)
+EPOCH_TAG = "ep10"  # ModernBERT-base rerun with a 10-epoch budget
 
 
 def read_preds(path):
@@ -151,29 +155,61 @@ def main():
     show("markers vs placeholders (main model)", rows, cols)
 
     # ---------- learning curve ----------
+    # two protocols on the same subsets: fixed 5 epochs (Day 5) and matched optimizer steps
+    # (tag "steps": more epochs for smaller subsets, see data.matched_step_epochs)
+    def log_of(run_id):
+        path = os.path.join(args.log_dir, f"{run_id}.json")
+        return json.load(open(path)) if os.path.exists(path) else {}
+
     lc_rows = []
-    for p in sorted(glob.glob(os.path.join(args.analysis_dir, f"transformer_{MAIN}_markers_lc*_seed*.csv"))):
-        run_id = os.path.basename(p)[len("transformer_"):-4]
-        m = re.search(r"_lc(\d+)s(\d+)_seed(\d+)$", run_id)
-        preds, _ = read_preds(p)
-        log_path = os.path.join(args.log_dir, f"{run_id}.json")
-        n_train = json.load(open(log_path))["train_sizes"]["train_used"] if os.path.exists(log_path) else ""
-        lc_rows.append({"pct": int(m.group(1)), "subset_seed": int(m.group(2)), "train_seed": int(m.group(3)),
-                        "n_train": n_train, "run_id": run_id, **scores(gold, [preds[i] for i in test_ids])})
-    main_runs = groups.get(f"{MAIN}_markers", [])
-    for seed, run_id, preds in sorted(main_runs):
-        lc_rows.append({"pct": 100, "subset_seed": "", "train_seed": seed, "n_train": 25478, "run_id": run_id,
-                        **scores(gold, [preds[i] for i in test_ids])})
-    lc_rows.sort(key=lambda r: (r["pct"], str(r["subset_seed"]), r["train_seed"]))
+    for protocol, prefix in LC_PROTOCOLS:
+        found = sorted(glob.glob(os.path.join(args.analysis_dir, f"transformer_{prefix}{MAIN}_markers_lc*_seed*.csv")))
+        if not found:
+            continue
+        for p in found:
+            run_id = os.path.basename(p)[len("transformer_"):-4]
+            m = re.search(r"_lc(\d+)s(\d+)_seed(\d+)$", run_id)
+            preds, _ = read_preds(p)
+            log = log_of(run_id)
+            lc_rows.append({"protocol": protocol, "pct": int(m.group(1)), "subset_seed": int(m.group(2)),
+                            "train_seed": int(m.group(3)), "n_train": log.get("train_sizes", {}).get("train_used", ""),
+                            "max_epochs": log.get("args", {}).get("epochs", ""), "best_epoch": log.get("best_epoch", ""),
+                            "run_id": run_id, **scores(gold, [preds[i] for i in test_ids])})
+        for seed, run_id, preds in sorted(groups.get(f"{MAIN}_markers", [])):  # 100%: same runs for both
+            log = log_of(run_id)
+            lc_rows.append({"protocol": protocol, "pct": 100, "subset_seed": "", "train_seed": seed, "n_train": 25478,
+                            "max_epochs": log.get("args", {}).get("epochs", ""), "best_epoch": log.get("best_epoch", ""),
+                            "run_id": run_id, **scores(gold, [preds[i] for i in test_ids])})
+    lc_rows.sort(key=lambda r: (r["protocol"], r["pct"], str(r["subset_seed"]), r["train_seed"]))
     lc_summary = []
-    for pct in sorted({r["pct"] for r in lc_rows}):
-        sel = [r for r in lc_rows if r["pct"] == pct]
+    for protocol, pct in sorted({(r["protocol"], r["pct"]) for r in lc_rows}):
+        sel = [r for r in lc_rows if r["protocol"] == protocol and r["pct"] == pct]
         f1m, f1s = mean_std(r["f1"] for r in sel)
-        lc_summary.append({"pct": pct, "n_runs": len(sel), "f1_mean": f1m, "f1_std": f1s,
-                           "n_train": sel[0]["n_train"]})
+        lc_summary.append({"protocol": protocol, "pct": pct, "n_runs": len(sel), "f1_mean": f1m, "f1_std": f1s,
+                           "n_train": sel[0]["n_train"], "max_epochs": sel[0]["max_epochs"],
+                           "best_epoch_mean": round(statistics.mean(r["best_epoch"] for r in sel if r["best_epoch"] != ""), 1)
+                           if any(r["best_epoch"] != "" for r in sel) else ""})
     write_csv(os.path.join(args.out, "learning_curve.csv"),
               [{**r, "level": "run"} for r in lc_rows] + [{**r, "level": "mean"} for r in lc_summary])
-    show("learning curve (main model, markers)", lc_summary, ["pct", "n_train", "n_runs", "f1_mean", "f1_std"])
+    show("learning curve (main model, markers)", lc_summary,
+         ["protocol", "pct", "n_train", "max_epochs", "best_epoch_mean", "n_runs", "f1_mean", "f1_std"])
+
+    # ---------- epoch budget check: same model and seeds, 5 vs 10 max epochs ----------
+    ep_rows = []
+    for g in sorted(groups):
+        if not g.startswith(f"{EPOCH_TAG}_"):
+            continue
+        base = g[len(EPOCH_TAG) + 1:]
+        for name in (base, g):
+            if name in summary:
+                runs = groups[name]
+                best = [log_of(r).get("best_epoch") for _, r, _ in runs]
+                ep_rows.append({**summary[name], "max_epochs": log_of(runs[0][1]).get("args", {}).get("epochs", ""),
+                                "best_epochs": " ".join(str(b) for b in best)})
+    if ep_rows:
+        write_csv(os.path.join(args.out, "epochs_check.csv"), ep_rows)
+        show("epoch budget check (5 vs 10 max epochs)", ep_rows,
+             ["group", "max_epochs", "best_epochs", "n_seeds", "f1_mean", "f1_std", "f1_int_mean"])
 
     # ---------- coverage buckets, every run in preds/ ----------
     train, _, _ = split_train_val(read_jsonl("data/processed/ddi_train_instances.jsonl"), "data/splits/val_docs.txt")

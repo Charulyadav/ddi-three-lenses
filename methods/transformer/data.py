@@ -202,3 +202,10 @@ def make_run_id(short, mode, seed, lc_pct=100, lc_seed=1, class_weight="balanced
     if class_weight != "balanced":
         parts.append(f"cw-{class_weight}")
     return "_".join(parts) + f"_seed{seed}"
+
+
+def matched_step_epochs(lc_pct, full_epochs=5):
+    """Epoch budget that gives a learning-curve subset the same number of optimizer steps as
+    a full-data run with full_epochs epochs (10% -> 50, 25% -> 20, 50% -> 10, 100% -> 5).
+    Early stopping on validation F1 still applies."""
+    return max(full_epochs, round(full_epochs * 100 / lc_pct))

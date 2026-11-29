@@ -1,0 +1,161 @@
+{
+  "run_id": "steps_bioclinical-modernbert_markers_lc10s3_seed3",
+  "hf_id": "thomas-sounack/BioClinical-ModernBERT-base",
+  "args": {
+    "model": "bioclinical-modernbert",
+    "input": "markers",
+    "train": null,
+    "test": null,
+    "val_file": "data/splits/val_docs.txt",
+    "lc_pct": 10,
+    "lc_seed": 3,
+    "lc_dir": "data/splits",
+    "max_train": null,
+    "lr": 5e-05,
+    "batch_size": 16,
+    "epochs": 50,
+    "patience": 2,
+    "max_len": 512,
+    "class_weight": "balanced",
+    "group_by_length": true,
+    "warmup": 0.1,
+    "seed": 3,
+    "tag": "steps",
+    "preds_dir": "/kaggle/working/ddi_runs/preds/transformer_analysis",
+    "log_dir": "/kaggle/working/ddi_runs/results/transformer_logs",
+    "extra_eval": [],
+    "analysis_dir": "/kaggle/working/ddi_runs/preds/transformer_analysis",
+    "skip_if_done": true
+  },
+  "validation": "shared split from data/splits/val_docs.txt",
+  "n_train": 2562,
+  "n_val": 2314,
+  "n_test": 5716,
+  "n_params": 149027333,
+  "train_sizes": {
+    "train_after_val_split": 25478,
+    "lc_file": "data/splits/lc_10_seed3.txt",
+    "lc_listed": 2780,
+    "lc_dropped_in_val_docs": 218,
+    "train_used": 2562,
+    "train_labels": {
+      "negative": 2200,
+      "mechanism": 119,
+      "effect": 155,
+      "advise": 73,
+      "int": 15
+    }
+  },
+  "class_weights": {
+    "negative": 0.2329090909090909,
+    "mechanism": 4.305882352941176,
+    "effect": 3.305806451612903,
+    "advise": 7.019178082191781,
+    "int": 34.16
+  },
+  "best_epoch": 11,
+  "best_val_f1": 0.3838383838383838,
+  "history": [
+    {
+      "epoch": 1,
+      "train_loss": 1.5921507434954185,
+      "val_p": 0.09430604982206406,
+      "val_r": 0.2591687041564792,
+      "val_f1": 0.13829093281148075
+    },
+    {
+      "epoch": 2,
+      "train_loss": 1.6489040063960212,
+      "val_p": 0.06737967914438503,
+      "val_r": 0.15403422982885084,
+      "val_f1": 0.09375
+    },
+    {
+      "epoch": 3,
+      "train_loss": 1.3504897943200393,
+      "val_p": 0.10099573257467995,
+      "val_r": 0.3471882640586797,
+      "val_f1": 0.15647382920110192
+    },
+    {
+      "epoch": 4,
+      "train_loss": 1.083440643324206,
+      "val_p": 0.12510154346060115,
+      "val_r": 0.3765281173594132,
+      "val_f1": 0.1878048780487805
+    },
+    {
+      "epoch": 5,
+      "train_loss": 0.8707044960414441,
+      "val_p": 0.496,
+      "val_r": 0.15158924205378974,
+      "val_f1": 0.23220973782771537
+    },
+    {
+      "epoch": 6,
+      "train_loss": 0.6298386213270787,
+      "val_p": 0.22861150070126227,
+      "val_r": 0.39853300733496333,
+      "val_f1": 0.2905525846702317
+    },
+    {
+      "epoch": 7,
+      "train_loss": 0.4859453853933865,
+      "val_p": 0.33190578158458245,
+      "val_r": 0.37897310513447435,
+      "val_f1": 0.3538812785388128
+    },
+    {
+      "epoch": 8,
+      "train_loss": 0.2690791695122921,
+      "val_p": 0.31749049429657794,
+      "val_r": 0.4083129584352078,
+      "val_f1": 0.3572192513368984
+    },
+    {
+      "epoch": 9,
+      "train_loss": 0.1147700958925451,
+      "val_p": 0.48638132295719844,
+      "val_r": 0.3056234718826406,
+      "val_f1": 0.37537537537537535
+    },
+    {
+      "epoch": 10,
+      "train_loss": 0.030208795510560726,
+      "val_p": 0.3643835616438356,
+      "val_r": 0.3251833740831296,
+      "val_f1": 0.34366925064599485
+    },
+    {
+      "epoch": 11,
+      "train_loss": 0.02502204218076569,
+      "val_p": 0.35477178423236516,
+      "val_r": 0.4180929095354523,
+      "val_f1": 0.3838383838383838
+    },
+    {
+      "epoch": 12,
+      "train_loss": 0.018999186634430922,
+      "val_p": 0.4435146443514644,
+      "val_r": 0.2591687041564792,
+      "val_f1": 0.3271604938271605
+    },
+    {
+      "epoch": 13,
+      "train_loss": 0.0038409822810782637,
+      "val_p": 0.3965014577259475,
+      "val_r": 0.33251833740831294,
+      "val_f1": 0.3617021276595745
+    }
+  ],
+  "train_time_min": 7.903178155422211,
+  "test_inference_time_sec": 12.4612455368042,
+  "truncated": {
+    "train": 0,
+    "val": 0,
+    "test": 0
+  },
+  "device": "Tesla T4",
+  "amp_dtype": "torch.float16",
+  "extra_eval": {}
+}
