@@ -33,7 +33,7 @@ REPO = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(REPO, "methods", "classical"))
 from data import read_jsonl, split_train_val  # noqa: E402
-from memorization import coverage, interaction_pairs, target_names  # noqa: E402
+from memorization import coverage, coverage_buckets, interaction_pairs, target_names  # noqa: E402
 import stats  # noqa: E402  (methods/classical/stats.py)
 
 # load eval/evaluate.py by path (the name "evaluate" clashes with a pip package)
@@ -214,15 +214,7 @@ def main():
     # ---------- coverage buckets, every run in preds/ ----------
     train, _, _ = split_train_val(read_jsonl("data/processed/ddi_train_instances.jsonl"), "data/splits/val_docs.txt")
     cov = coverage(test, target_names(train), interaction_pairs(train))
-    buckets = {
-        "all": lambda i: True,
-        "both drugs seen": lambda i: cov[i]["n_seen"] == 2,
-        "one drug seen": lambda i: cov[i]["n_seen"] == 1,
-        "neither drug seen": lambda i: cov[i]["n_seen"] == 0,
-        "exact pair is a train interaction": lambda i: cov[i]["pair_seen"],
-        "both seen, pair not a train interaction": lambda i: cov[i]["n_seen"] == 2 and not cov[i]["pair_seen"],
-    }
-    bucket_ids = {b: [i for i in test_ids if f(i)] for b, f in buckets.items()}
+    bucket_ids = coverage_buckets(test_ids, cov)
     cov_rows = []
     for p in sorted(glob.glob(os.path.join(args.preds_dir, "*.csv"))):
         preds, method = read_preds(p)
