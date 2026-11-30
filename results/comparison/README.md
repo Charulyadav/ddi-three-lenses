@@ -14,6 +14,11 @@ These are the best run of each method:
 
 All scores come from `eval/evaluate.py`. CIs and tests use `methods/classical/stats.py` (2,000 bootstrap resamples). Test set: 5,716 pairs, 979 interactions.
 
+**Related analyses in this folder (same runs):**
+- [`coverage/`](coverage/README.md) (Charul): F1 by whether the target drugs were seen in training, plus a memorization test on pairs whose label changed.
+- [`errors/`](errors/README.md) (Tejas): what *kind* of error each method makes (missed, false alarm, wrong type), including the LLM's repeated-mention false alarms.
+- Combined figures for the report: [`../figures/`](../figures/README.md).
+
 ## 1. Significance (`bootstrap_ci.csv`, `significance.csv`)
 
 | Run | Test micro F1 | 95% CI (pairs) |
