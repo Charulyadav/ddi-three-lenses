@@ -31,6 +31,16 @@ def interaction_pairs(insts):
             for x in insts if x["label"] != "negative"}
 
 
+def train_pair_labels(insts):
+    """{unordered lowercased name pair: most frequent positive label in the instances}
+    (ties broken alphabetically, so the result does not depend on file order)."""
+    counts = defaultdict(Counter)
+    for x in insts:
+        if x["label"] != "negative":
+            counts[frozenset((x["e1"]["text"].lower(), x["e2"]["text"].lower()))][x["label"]] += 1
+    return {k: min(c, key=lambda lab: (-c[lab], lab)) for k, c in counts.items()}
+
+
 def coverage(test, seen_names, seen_pairs):
     """{instance_id: {"n_seen": 0|1|2, "pair_seen": bool}}."""
     out = {}
@@ -39,6 +49,22 @@ def coverage(test, seen_names, seen_pairs):
         out[x["instance_id"]] = {"n_seen": int(a in seen_names) + int(b in seen_names),
                                  "pair_seen": frozenset((a, b)) in seen_pairs}
     return out
+
+
+BUCKETS = [  # (name, test on a coverage record); the order is the reporting order
+    ("all", lambda c: True),
+    ("both drugs seen", lambda c: c["n_seen"] == 2),
+    ("one drug seen", lambda c: c["n_seen"] == 1),
+    ("neither drug seen", lambda c: c["n_seen"] == 0),
+    ("exact pair is a train interaction", lambda c: c["pair_seen"]),
+    ("both seen, pair not a train interaction", lambda c: c["n_seen"] == 2 and not c["pair_seen"]),
+]
+
+
+def coverage_buckets(ids, cov):
+    """{bucket name: [instance ids in it]}, ids kept in the given order. The three
+    "seen" buckets partition the test set; the last two split "both drugs seen"."""
+    return {name: [i for i in ids if test(cov[i])] for name, test in BUCKETS}
 
 
 def name_vocab(insts):

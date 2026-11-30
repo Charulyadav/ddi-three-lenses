@@ -6,8 +6,8 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from data import insert_markers, make_run_id, matched_step_epochs  # noqa: E402
-from memorization import (coverage, interaction_pairs, make_swap_set, name_vocab,  # noqa: E402
-                          swap_instance, target_names)
+from memorization import (coverage, coverage_buckets, interaction_pairs, make_swap_set, name_vocab,  # noqa: E402
+                          swap_instance, target_names, train_pair_labels)
 
 
 def ent(sentence, text, start=None, typ="drug"):
@@ -96,6 +96,29 @@ class TestCoverage(unittest.TestCase):
         cov = coverage(test, target_names(TRAIN), interaction_pairs(TRAIN))
         self.assertEqual([cov[i]["n_seen"] for i in "abcd"], [2, 1, 0, 2])
         self.assertEqual([cov[i]["pair_seen"] for i in "abcd"], [True, False, False, False])  # d was negative
+
+    def test_bucket_ids(self):
+        test = [inst("a", "Warfarin and aspirin.", "Warfarin", "aspirin"),
+                inst("b", "Warfarin and lithium.", "Warfarin", "lithium"),
+                inst("c", "Lithium and caffeine.", "Lithium", "caffeine"),
+                inst("d", "Digoxin and quinidine.", "Digoxin", "quinidine")]
+        cov = coverage(test, target_names(TRAIN), interaction_pairs(TRAIN))
+        b = coverage_buckets(list("abcd"), cov)
+        self.assertEqual(b["all"], list("abcd"))
+        self.assertEqual(b["both drugs seen"], ["a", "d"])
+        self.assertEqual(b["one drug seen"], ["b"])
+        self.assertEqual(b["neither drug seen"], ["c"])
+        self.assertEqual(b["exact pair is a train interaction"], ["a"])
+        self.assertEqual(b["both seen, pair not a train interaction"], ["d"])
+
+    def test_train_pair_labels(self):
+        train = TRAIN + [inst("t5", "Aspirin then warfarin.", "Aspirin", "warfarin", label="mechanism"),
+                         inst("t6", "Warfarin, aspirin.", "Warfarin", "aspirin", label="mechanism")]
+        labels = train_pair_labels(train)
+        self.assertEqual(labels[frozenset(("warfarin", "aspirin"))], "mechanism")  # 2 mechanism vs 1 effect, order-free
+        self.assertNotIn(frozenset(("digoxin", "quinidine")), labels)  # negatives only
+        tie = train_pair_labels(TRAIN[:1] + [inst("t7", "Warfarin and aspirin.", "Warfarin", "aspirin", label="advise")])
+        self.assertEqual(tie[frozenset(("warfarin", "aspirin"))], "advise")  # tie: alphabetical
 
 
 class TestRunId(unittest.TestCase):

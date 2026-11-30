@@ -1,0 +1,13 @@
+subset,n_interactions,method,n_runs,share_pred_gold,share_pred_train_label,share_pred_negative
+all label-changed,45,transformer (markers),5,0.396,0.578,0.004
+all label-changed,45,transformer (placeholders),3,0.4,0.578,0.0
+all label-changed,45,classical,1,0.244,0.667,0.067
+all label-changed,45,llm,1,0.444,0.511,0.0
+gold int,21,transformer (markers),5,0.0,0.952,0.0
+gold int,21,transformer (placeholders),3,0.0,0.952,0.0
+gold int,21,classical,1,0.0,1.0,0.0
+gold int,21,llm,1,0.0,0.952,0.0
+gold not int,24,transformer (markers),5,0.742,0.25,0.008
+gold not int,24,transformer (placeholders),3,0.75,0.25,0.0
+gold not int,24,classical,1,0.458,0.375,0.125
+gold not int,24,llm,1,0.833,0.125,0.0

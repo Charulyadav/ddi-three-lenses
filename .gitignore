@@ -30,5 +30,3 @@ preds/*check*
 # Day 3 tuning runs: test predictions are never used for selection, so keep them out of git
 preds/tuning/
 
-# Personal Claude Code notes
-CLAUDE.local.md
