@@ -16,7 +16,7 @@ The classical models were trained on the full training set, including the valida
 
 | Bucket | Pairs | Interactions | Transformer (median seed) | Transformer (5-seed mean ± std) | XGBoost | LLM fine-tuned |
 |---|---|---|---|---|---|---|
-| all | 5,716 | 979 | 0.790 | 0.782 ± 0.044 | 0.670 | 0.743 |
+| all | 5,716 | 979 | 0.790 | 0.782 ± 0.044 | 0.671 | 0.743 |
 | one drug seen | 1,861 | 552 | 0.814 | 0.811 ± 0.043 | 0.724 | 0.736 |
 | both drugs seen | 3,404 | 356 | 0.751 | 0.748 ± 0.043 | 0.618 | 0.749 |
 | neither drug seen | 451 | 71 | 0.800 | 0.732 ± 0.066 | 0.551 | 0.765 |
