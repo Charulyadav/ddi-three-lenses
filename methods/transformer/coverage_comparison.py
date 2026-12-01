@@ -73,6 +73,7 @@ def main():
         assert set(p) == set(ids), f"{name}: not a full test-set predictions file"
 
     f1_rows, sig_rows = [], []
+    exact = {}  # (bucket, run) -> unrounded F1, so the console summary rounds once (0.67053 -> 0.671)
     for b, bids in buckets.items():
         g = [gold[i] for i in bids]
         W = stats.resample_weights(len(bids), n_boot=args.n_boot, seed=0)
@@ -83,10 +84,12 @@ def main():
         for name, pr in preds.items():
             f1, lo, hi = stats.bootstrap_ci(g, pr, W)
             _, dlo, dhi = stats.bootstrap_ci(g, pr, Wd)
+            exact[(b, name)] = f1
             if name.startswith("transformer"):
                 seed_f1.append(f1)
             f1_rows.append({**base, "run": name, "f1": round(f1, 4), "ci_low": round(lo, 4), "ci_high": round(hi, 4),
                             "doc_ci_low": round(dlo, 4), "doc_ci_high": round(dhi, 4), "f1_std": ""})
+        exact[(b, "mean")] = statistics.mean(seed_f1)
         f1_rows.append({**base, "run": f"transformer:mean of {len(SEEDS)} seeds", "f1": round(statistics.mean(seed_f1), 4),
                         "ci_low": "", "ci_high": "", "doc_ci_low": "", "doc_ci_high": "",
                         "f1_std": round(statistics.stdev(seed_f1), 4)})
@@ -135,8 +138,8 @@ def main():
         for other in OTHERS:
             sel = [x for x in sig_rows if x["bucket"] == b and x["b"] == other and x["p_value"] < 0.05]
             cnt[other] = f"{sum(x['f1_diff'] > 0 for x in sel)}/{sum(x['f1_diff'] < 0 for x in sel)}"
-        print(f"{b:42s} {mean['n_pairs']:6d} {mean['n_interactions']:6d} {r[f'transformer:seed{MEDIAN_SEED}']['f1']:6.3f} "
-              f"{mean['f1']:6.3f} +/- {mean['f1_std']:.3f} {r['classical']['f1']:6.3f} {r['llm']['f1']:6.3f}"
+        print(f"{b:42s} {mean['n_pairs']:6d} {mean['n_interactions']:6d} {exact[(b, f'transformer:seed{MEDIAN_SEED}')]:6.3f} "
+              f"{exact[(b, 'mean')]:6.3f} +/- {mean['f1_std']:.3f} {exact[(b, 'classical')]:6.3f} {exact[(b, 'llm')]:6.3f}"
               f"  {cnt['classical']:>12s}  {cnt['llm']:>12s}")
     print("\nlabel-changed pairs: share predicting the gold label / the training label")
     for r in lc_rows:

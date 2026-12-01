@@ -20,6 +20,7 @@ import argparse
 import csv
 import os
 import statistics
+from decimal import ROUND_HALF_UP, Decimal
 
 import matplotlib
 
@@ -46,6 +47,12 @@ def read_csv(path):
         return list(csv.DictReader(f))
 
 
+def fmt(value, places=3):
+    """Round half up from the value as written in the CSV (a float of "0.6705" is 0.67049..., which
+    plain formatting turns into 0.670; the eval script's exact 0.67053 rounds to 0.671)."""
+    return str(Decimal(str(value)).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP))
+
+
 def save(fig, out, name):
     fig.savefig(os.path.join(out, f"{name}.png"), dpi=200, bbox_inches="tight")
     plt.close(fig)
@@ -60,33 +67,33 @@ def seed_f1(master, group):
 
 # ---------------------------------------------------------------- fig 1
 def fig_main(master, out):
-    rows = []  # (label, method, f1, low, high, seed values, note)
+    rows = []  # (label, method, f1, low, high, seed values, value as written in the CSV)
     for r in master:
         if r["method"] == "classical":
             rows.append((r["run_id"].replace("_weighted", "").replace("linsvm", "Linear SVM")
                          .replace("logreg", "Logistic regression").replace("xgboost", "XGBoost"),
-                         "classical", float(r["micro_f1"]), float(r["f1_ci_low"]), float(r["f1_ci_high"]), [], "95% CI"))
+                         "classical", float(r["micro_f1"]), float(r["f1_ci_low"]), float(r["f1_ci_high"]), [], r["micro_f1"]))
     for group, label in (("bert_markers", "BERT-base"), ("biobert_markers", "BioBERT"),
                          ("modernbert_markers", "ModernBERT-base (5 ep)"),
                          ("ep10_modernbert_markers", "ModernBERT-base (10 ep)"),
                          ("bioclinical-modernbert_markers", "BioClinical ModernBERT")):
         v = seed_f1(master, group)
         m, s = statistics.mean(v), statistics.stdev(v)
-        rows.append((label, "transformer", m, m - s, m + s, v, f"mean ± std, {len(v)} seeds"))
+        rows.append((label, "transformer", m, m - s, m + s, v, f"{m:.3f}"))
     for r in master:
         if r["method"] == "llm":
             label = {"zeroshot-qwen1.5b": "Qwen2.5-1.5B zero-shot", "fewshot-qwen1.5b": "Qwen2.5-1.5B few-shot",
                      "ft-qwen1.5b_seed1": "Qwen2.5-1.5B LoRA fine-tuned"}.get(r["run_id"], r["run_id"])
-            rows.append((label, "llm", float(r["micro_f1"]), float(r["f1_ci_low"]), float(r["f1_ci_high"]), [], "95% CI"))
+            rows.append((label, "llm", float(r["micro_f1"]), float(r["f1_ci_low"]), float(r["f1_ci_high"]), [], r["micro_f1"]))
 
     fig, ax = plt.subplots(figsize=(7.2, 4.6))
     y = list(range(len(rows)))[::-1]
-    for yi, (label, method, f1, lo, hi, seeds, _) in zip(y, rows):
+    for yi, (label, method, f1, lo, hi, seeds, raw) in zip(y, rows):
         ax.plot([lo, hi], [yi, yi], color=COLOR[method], lw=2, solid_capstyle="round")
         if seeds:
             ax.scatter(seeds, [yi] * len(seeds), s=14, color="white", edgecolor=COLOR[method], lw=1, zorder=3)
         ax.scatter([f1], [yi], s=55, color=COLOR[method], edgecolor="white", lw=1.5, zorder=4)
-        ax.text(max(hi, max(seeds) if seeds else hi) + 0.012, yi, f"{f1:.3f}", va="center", fontsize=8.5, color=INK)
+        ax.text(max(hi, max(seeds) if seeds else hi) + 0.012, yi, fmt(raw), va="center", fontsize=8.5, color=INK)
     ax.set_yticks(y, [r[0] for r in rows])
     ax.set_xlim(0, 0.95)
     ax.set_xlabel("Test micro F1 (4 positive classes)")
@@ -222,8 +229,10 @@ def fig_per_class(master, out):
 def fig_coverage(cov, out):
     buckets = [("one drug seen", "one drug\nseen"), ("both drugs seen", "both drugs\nseen"),
                ("neither drug seen", "neither drug\nseen"), ("exact pair is a train interaction", "exact pair is a\ntrain interaction")]
-    runs = [("classical", "classical", "XGBoost"), ("transformer:seed4", "transformer", "BioClinical ModernBERT (median seed)"),
-            ("llm", "llm", "Qwen2.5-1.5B LoRA fine-tuned")]
+    tr_mean = "transformer:mean of 5 seeds"
+    runs = [("classical", "classical", "XGBoost (95% CI over pairs)"),
+            (tr_mean, "transformer", "BioClinical ModernBERT (mean ± std over 5 seeds; rings = seeds)"),
+            ("llm", "llm", "Qwen2.5-1.5B LoRA fine-tuned (95% CI over pairs)")]
     idx = {(r["bucket"], r["run"]): r for r in cov}
     fig, ax = plt.subplots(figsize=(6.8, 3.9))
     off = 0.24
@@ -231,15 +240,24 @@ def fig_coverage(cov, out):
         for i, (b, _) in enumerate(buckets):
             r = idx[(b, run)]
             x = i + (j - 1) * off
-            f1, lo, hi = float(r["f1"]), float(r["ci_low"]), float(r["ci_high"])
-            ax.plot([x, x], [lo, hi], color=COLOR[method], lw=2, solid_capstyle="round")
+            f1 = float(r["f1"])
+            if run == tr_mean:
+                sd = float(r["f1_std"])
+                lo, hi = f1 - sd, f1 + sd
+                seeds = [float(idx[(b, f"transformer:seed{k}")]["f1"]) for k in range(1, 6)]
+                ax.scatter([x] * len(seeds), seeds, s=12, color="white", edgecolor=COLOR[method], lw=1, zorder=2)
+                top = max(hi, max(seeds))
+            else:
+                lo, hi = float(r["ci_low"]), float(r["ci_high"])
+                top = hi
+            ax.plot([x, x], [lo, hi], color=COLOR[method], lw=2, solid_capstyle="round", zorder=1)
             ax.scatter([x], [f1], s=45, color=COLOR[method], edgecolor="white", lw=1.2, zorder=3,
                        label=name if i == 0 else None)
-            ax.text(x, hi + 0.015, f"{f1:.2f}", ha="center", fontsize=7.5)
+            ax.text(x, top + 0.015, fmt(r["f1"], 2), ha="center", fontsize=7.5)
     n_int = {b: int(idx[(b, "classical")]["n_interactions"]) for b, _ in buckets}
     ax.set_xticks(range(len(buckets)), [f"{lab}\n({n_int[b]} interactions)" for b, lab in buckets])
     ax.set_ylim(0.3, 1.0)
-    ax.set_ylabel("Test micro F1 (95% CI over pairs)")
+    ax.set_ylabel("Test micro F1")
     ax.grid(axis="x", visible=False)
     ax.set_title("F1 by whether the target drugs were seen in training", loc="left")
     ax.legend(loc="lower left", fontsize=7.5)
