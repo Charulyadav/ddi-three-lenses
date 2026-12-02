@@ -67,27 +67,34 @@ def dep_path(doc, i1, i2):
     return path
 
 
+def doc_to_row(doc):
+    """Parsed placeholder sentence -> the fields the feature extractors use."""
+    toks = [t.text for t in doc]
+    i1, i2 = toks.index("DRUG1"), toks.index("DRUG2")
+    lo, hi = sorted((i1, i2))
+    lemmas = [t.text.lower() if t.text in PLACEHOLDERS else t.lemma_.lower() for t in doc]
+    return {
+        "tokens": [t.lower() for t in toks],
+        "lemmas": lemmas,
+        "i1": i1,
+        "i2": i2,
+        "between": lemmas[lo + 1:hi],
+        "dep_path": dep_path(doc, i1, i2),
+    }
+
+
 def process(split, nlp):
     rows = load_instances(split)
     texts = [r["sentence_placeholder"] for r in rows]
     out = []
     t0 = time.time()
     for r, doc in zip(rows, nlp.pipe(texts, batch_size=256)):
-        toks = [t.text for t in doc]
-        i1, i2 = toks.index("DRUG1"), toks.index("DRUG2")
-        lo, hi = sorted((i1, i2))
-        lemmas = [t.text.lower() if t.text in PLACEHOLDERS else t.lemma_.lower() for t in doc]
         out.append({
             "instance_id": r["instance_id"],
             "label": r["label"],
             "document_id": r["document_id"],
             "source": r["source"],
-            "tokens": [t.lower() for t in toks],
-            "lemmas": lemmas,
-            "i1": i1,
-            "i2": i2,
-            "between": lemmas[lo + 1:hi],
-            "dep_path": dep_path(doc, i1, i2),
+            **doc_to_row(doc),
         })
     os.makedirs(CACHE, exist_ok=True)
     with open(os.path.join(CACHE, f"{split}_parsed.jsonl"), "w") as f:
