@@ -321,6 +321,8 @@ def tour(d):
         print(f"  {r['pct']:14s} {r['classical']:10.3f} {r['transformer']:12.3f}   ({win})")
 
     rule("7. Hard sentences (micro F1)")
+    print(f"  (one run per method: the transformer's middle seed, so 'all' is {d['subsets'][0]['transformer']:.3f}"
+          f" here, not the 5-seed mean)\n")
     print(f"  {'':38s} {'Transformer':>11s} {'LLM':>6s} {'Classical':>10s}")
     for r in d["subsets"]:
         print(f"  {r['name']:38s} {r['transformer']:11.3f} {r['llm']:6.3f} {r['classical']:10.3f}")
