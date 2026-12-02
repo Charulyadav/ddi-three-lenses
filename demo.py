@@ -146,7 +146,7 @@ DEMO_DATA = {
    "method": "Transformer",
    "model": "BERT-base (3 seeds)",
    "f1": 0.779,
-   "train": "18 min, GPU"
+   "train": "19 min, GPU"
   },
   {
    "method": "LLM",

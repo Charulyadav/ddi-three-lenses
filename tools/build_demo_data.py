@@ -85,8 +85,9 @@ def rebuild_data():
     for method, name, rid in rows:
         m = master[rid]
         t = float(m["train_time_min"] or 0)
-        train = "none" if t == 0 else (f"{t * 60:.0f} s, CPU" if t < 1 else
-                                       f"{t:.0f} min, {'CPU' if method == 'Classical' else 'GPU'}")
+        r0 = lambda x: int(Decimal(str(x)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+        train = "none" if t == 0 else (f"{r0(t * 60)} s, CPU" if t < 1 else
+                                       f"{r0(t)} min, {'CPU' if method == 'Classical' else 'GPU'}")
         results.append({"method": method, "model": name, "f1": r3(m["micro_f1"]), "train": train})
 
     sig = read_csv("results", "comparison", "significance.csv")
