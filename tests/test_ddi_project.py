@@ -44,6 +44,7 @@ import sys
 import tempfile
 import time
 import unittest
+import warnings
 from collections import Counter
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
@@ -108,9 +109,20 @@ def _load_isolated(folder, names, extra_paths=()):
 _CLASSICAL_PATHS = (DATA_DIR, REPO)
 
 
+@contextlib.contextmanager
+def _quiet_spacy():
+    """spaCy 3.7 raises a DeprecationWarning (about Click) and a FutureWarning when it is
+    imported/loaded. They come from inside the library, not our code, so hide only those."""
+    with warnings.catch_warnings():
+        warnings.filterwarnings("ignore", category=DeprecationWarning, module=r"spacy(\.|$)")
+        warnings.filterwarnings("ignore", category=FutureWarning, module=r"spacy(\.|$)")
+        yield
+
+
 def _import_classical(name):
     """Import a classical module lazily (used where the original test imported inside setUpClass)."""
-    return _load_isolated(CLASSICAL_DIR, [name], _CLASSICAL_PATHS)[name]
+    with _quiet_spacy():
+        return _load_isolated(CLASSICAL_DIR, [name], _CLASSICAL_PATHS)[name]
 
 
 # Data and classical (data/build_instances.py and data/make_lc_splits.py live in data/)
@@ -387,9 +399,10 @@ class TestClassicalDependencyPath(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         try:
-            preprocess = _import_classical("preprocess")
-            cls.pp = preprocess
-            cls.nlp = preprocess.load_nlp()
+            with _quiet_spacy():
+                preprocess = _import_classical("preprocess")
+                cls.pp = preprocess
+                cls.nlp = preprocess.load_nlp()
         except Exception as e:  # spacy / en_core_sci_sm not installed
             raise unittest.SkipTest(f"scispaCy model not available: {e}")
 
