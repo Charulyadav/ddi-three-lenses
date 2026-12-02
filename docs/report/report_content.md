@@ -2,7 +2,7 @@
 
 Prepared by Pavani for the whole team. This file is **content only**: paste it into the publication template (single or double column). Every number comes from files in this repo (`results/master_results.csv`, `results/comparison/`, `results/classical/`, `results/transformer_analysis/`, `results/llm_logs/`, `results/llm_analysis/`). It builds on `docs/report/pavani_dataset_and_classical.md` and `docs/report/cross_method_comparison.md`, which keep the longer versions of those parts.
 
-**Team, please check before submitting:** your own Methods, Results and Contributions paragraphs; your e-mail addresses and the course name (marked `[…]`); and the references marked † in the reference list, which I could not open to verify.
+**Team, please check before submitting:** your own Methods, Results and Contributions paragraphs; the course name (marked `[…]`); and the references marked † in the reference list, which I could not open to verify.
 
 ---
 
@@ -12,7 +12,7 @@ Prepared by Pavani for the whole team. This file is **content only**: paste it i
 
 ## Authors
 
-Pavani Jain (jain.pav@northeastern.edu) · Charul Yadav ([e-mail]) · Tejas Prashant Vanjari ([e-mail])
+Pavani Jain · Charul Yadav · Tejas Prashant Vanjari
 Northeastern University · [course name and number]
 
 ## Contributions per member
