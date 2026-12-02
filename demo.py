@@ -3,7 +3,8 @@
 
 Run from the repository root:
 
-  python demo.py                       interactive menu
+  python demo.py                       guided tour of the whole project (no input needed)
+  python demo.py --interactive         interactive menu
   python demo.py --summary             headline results of the whole project
   python demo.py --sentence "[[Aspirin]] increases the bleeding risk of [[warfarin]]."
                                        classify a sentence of your own (live, classical models)
@@ -304,6 +305,187 @@ def summary():
 
 
 # --------------------------------------------------------------------------
+# 4. Guided tour: the whole project in one run, no input needed
+# --------------------------------------------------------------------------
+TOUR_SENTENCES = [
+    "[[Ketoconazole]] increases the plasma concentrations of [[midazolam]].",
+    "[[Warfarin]] should not be combined with [[aspirin]].",
+    "[[Alcohol]] may enhance the sedative effect of [[diazepam]].",
+    "[[Ibuprofen]] and [[paracetamol]] were given to separate groups of patients.",
+]
+
+
+def bar(x, width=30, top=1.0):
+    n = int(round(float(x) / top * width))
+    return "█" * n + "·" * (width - n)
+
+
+def pause_line(text):
+    print(f"\n  ▸ {text}")
+
+
+def tour_live():
+    import preprocess
+    models = load_classical()
+    if not models:
+        print("  (classical models not found locally: run methods/classical/preprocess.py and final_train.py)")
+        return
+    parser = nlp()
+    print(f"  {'sentence (target drugs in [[ ]])':74s} {'LogReg':>9s} {'SVM':>9s} {'XGBoost':>9s}")
+    for s in TOUR_SENTENCES:
+        text, _, _ = to_placeholder(s)
+        row = preprocess.doc_to_row(parser(text))
+        preds = []
+        for key, _ in CLASSICAL:
+            X = models[key]["features"].transform([row])
+            preds.append(LABELS[int(models[key]["model"].predict(X)[0])])
+        print(f"  {s:74s} {preds[0]:>9s} {preds[1]:>9s} {preds[2]:>9s}")
+
+
+def tour_cases():
+    test = {}
+    with open(path("data", "processed", "ddi_test_instances.jsonl")) as fh:
+        for line in fh:
+            r = json.loads(line)
+            test[r["instance_id"]] = r
+    P = [read_preds(f) for _, f in SHOWCASE]
+    if any(p is None for p in P):
+        print("  (prediction files missing in preds/)")
+        return
+    c, t, l = P
+    short = lambda ids: min(ids, key=lambda i: (len(test[i]["sentence"]), i))
+    ok = lambda p, i: p[i] == test[i]["label"]
+    cases = []
+    pool = [i for i in test if test[i]["label"] != "negative" and all(ok(p, i) for p in P)]
+    if pool:
+        cases.append(("All three methods agree and are right", short(pool)))
+    pool = [i for i in test if test[i]["label"] != "negative" and ok(t, i) and ok(l, i) and not ok(c, i)
+            and re.search(r"\b(not|no)\b", test[i]["sentence"].lower())]
+    if pool:
+        cases.append(("Negation: the neural models get it, classical ML does not", short(pool)))
+    pool = [i for i in test if test[i]["label"] == "int" and c[i] == t[i] == l[i] == "effect"]
+    if pool:
+        cases.append(("All three wrong in the same way: gold 'int' read as 'effect' (annotation ambiguity)", short(pool)))
+    fa = path("results", "comparison", "errors", "examples", "llm_repeated_mention_false_alarms.csv")
+    if os.path.exists(fa):
+        with open(fa) as fh:
+            ids = [r["instance_id"] for r in csv.DictReader(fh)
+                   if r["pred_transformer"] == "negative" and r["pred_classical"] == "negative"]
+        ids = [i for i in ids if i in test]
+        if ids:
+            cases.append(("LLM false alarm: the same drugs mentioned twice, only one mention interacts", short(ids)))
+    for title, iid in cases:
+        r = test[iid]
+        print(f"\n  {title}")
+        print(f"    \"{r['sentence']}\"")
+        print(f"    pair: {r['e1']['text']} + {r['e2']['text']}    gold: {r['label'].upper()}")
+        print("    " + "   ".join(f"{'✓' if p[iid] == r['label'] else '✗'} {name.split(':')[0]}: {p[iid]}"
+                                  for (name, _), p in zip(SHOWCASE, P)))
+
+
+def tour_results():
+    with open(path("results", "master_results.csv")) as fh:
+        master = {r["run_id"]: r for r in csv.DictReader(fh)}
+    rows = [("Transformer  BioClinical ModernBERT (5 seeds)", "bioclinical-modernbert_markers_mean5"),
+            ("Transformer  BERT-base (3 seeds)", "bert_markers_mean3"),
+            ("LLM          Qwen2.5-1.5B fine-tuned (LoRA)", "ft-qwen1.5b_seed1"),
+            ("Classical    XGBoost", "xgboost_weighted"),
+            ("Classical    Linear SVM", "linsvm_weighted"),
+            ("LLM          Qwen2.5-1.5B zero-shot", "zeroshot-qwen1.5b"),
+            ("LLM          Qwen2.5-1.5B few-shot", "fewshot-qwen1.5b")]
+    for name, rid in rows:
+        if rid in master:
+            f1 = master[rid]["micro_f1"]
+            print(f"  {name:46s} {bar(f1)} {f3(f1)}")
+    print(f"  {'':46s} 0{' ' * 13}0.5{' ' * 13}1.0")
+
+
+def tour_learning_curve():
+    cl = path("results", "classical", "learning_curve.csv")
+    tr = path("results", "transformer_analysis", "learning_curve.csv")
+    if not (os.path.exists(cl) and os.path.exists(tr)):
+        return
+    with open(cl) as fh:
+        crows = [r for r in csv.DictReader(fh) if r["model"] == "xgboost"]
+    with open(tr) as fh:
+        trows = [r for r in csv.DictReader(fh) if r.get("level") == "mean" and r.get("protocol") == "matched steps"]
+    xgb = {p: sum(float(r["test_f1"]) for r in crows if r["pct"] == p) /
+              max(1, sum(r["pct"] == p for r in crows)) for p in ("10", "25", "50", "100")}
+    trf = {r["pct"]: float(r["f1_mean"]) for r in trows}
+    print(f"  {'training data':14s} {'XGBoost':>9s} {'Transformer':>12s}")
+    for p in ("10", "25", "50", "100"):
+        if p in trf:
+            win = "classical wins" if xgb[p] > trf[p] else "transformer wins"
+            print(f"  {p + '%':14s} {f3(xgb[p]):>9s} {f3(trf[p]):>12s}   ({win})")
+
+
+def tour():
+    print("=" * 78)
+    print("  THREE LENSES ON DRUG-DRUG INTERACTION EXTRACTION: guided tour (no input needed)")
+    print("  Classical ML (Pavani) · fine-tuned transformers (Charul) · LLMs (Tejas)")
+    print("=" * 78)
+
+    rule("1. The task")
+    print("  Given a sentence and two drugs in it, say how the drugs interact:")
+    for lab in LABELS:
+        print(f"    {lab:10s} {MEANING[lab]}")
+    with open(path("data", "processed", "class_counts.json")) as fh:
+        counts = json.load(fh)
+    tr, te = counts["train"], counts["test"]
+    print(f"\n  Data: DDI Extraction 2013 (DrugBank drug labels + MedLine abstracts)")
+    print(f"        train {tr['instances']:,} drug pairs ({tr['positive']:,} interactions), "
+          f"test {te['instances']:,} pairs ({te['positive']:,} interactions); about 85% of pairs are negative.")
+
+    rule("2. The pipeline")
+    print("""  official XML ─► one instance per drug pair ─┬─► classical: TF-IDF + dependency path + triggers ─► LR / SVM / XGBoost
+  (shared data,  original + DRUG1/DRUG2      ├─► transformer: entity markers ─► BERT / BioBERT / (BioClinical) ModernBERT
+   Pavani)       placeholder sentence        └─► LLM: prompt with <DRUG1>/<DRUG2> ─► Qwen2.5-1.5B zero/few-shot, LoRA
+                                                    │
+                       one shared evaluation script (micro F1 over 4 interaction types, Tejas)
+                                                    │
+                     cross-method comparison: significance, errors, hard cases, data efficiency""")
+
+    rule("3. Live: the classical models read new sentences")
+    tour_live()
+
+    rule("4. Real test sentences: where the three methods agree and differ")
+    tour_cases()
+
+    rule("5. Results on the official test set (micro F1)")
+    tour_results()
+
+    rule("6. How much labelled data does each method need?")
+    tour_learning_curve()
+
+    rule("7. Where the methods differ (micro F1 on hard sentences)")
+    sub = path("results", "comparison", "subsets_by_method.csv")
+    if os.path.exists(sub):
+        with open(sub) as fh:
+            srows = {r["subset"]: r for r in csv.DictReader(fh)}
+        cols = list(next(iter(srows.values())).keys())
+        tcol, lcol, ccol = (next(c for c in cols if c.startswith(m)) for m in ("transformer", "llm", "classical"))
+        print(f"  {'subset':40s} {'transformer':>11s} {'LLM':>6s} {'classical':>9s}")
+        for name in ["all", "negation in sentence", "MedLine"] + [k for k in srows if k.startswith("long sentence")]:
+            if name in srows:
+                s = srows[name]
+                print(f"  {name:40s} {f3(s[tcol]):>11s} {f3(s[lcol]):>6s} {f3(s[ccol]):>9s}")
+
+    rule("8. Key findings")
+    for line in [
+        "• Fine-tuned biomedical transformer is most accurate (0.78); fine-tuned LLM 0.74; classical 0.67.",
+        "• Cost runs the other way: classical trains in seconds on a CPU, the others need GPU hours.",
+        "• One run is not enough: the transformer's 5 seeds range from 0.71 to 0.82.",
+        "• Classical ML wins with little labelled data; the transformer pulls ahead from 50% of the data.",
+        "• The transformer's edge is biggest on negation, long sentences and MedLine abstracts.",
+        "• A small LLM fails when only prompted; fine-tuning fixes most of it, but not repeated-mention false alarms.",
+        "• All methods confuse 'int' with 'effect' on the same pairs: an annotation issue, not a model issue.",
+    ]:
+        print("  " + line)
+    print("\n  Try it yourself:  python demo.py --interactive   (or --sentence \"[[A]] ... [[B]]\")")
+    print("=" * 78)
+
+
+# --------------------------------------------------------------------------
 def menu():
     print("=" * 72)
     print("  Three Lenses on Drug-Drug Interaction Extraction: demo")
@@ -344,6 +526,7 @@ def main(argv=None):
     ap.add_argument("--label", choices=LABELS, help="with --example random: pick a pair with this gold label")
     ap.add_argument("--seed", type=int, help="with --example random: make the pick reproducible")
     ap.add_argument("--summary", action="store_true", help="headline results of the whole project")
+    ap.add_argument("--interactive", action="store_true", help="interactive menu")
     args = ap.parse_args(argv)
     if args.summary:
         summary()
@@ -354,8 +537,10 @@ def main(argv=None):
             raise SystemExit(str(e))
     elif args.example:
         example(args.example, label=args.label, seed=args.seed)
-    else:
+    elif args.interactive:
         menu()
+    else:
+        tour()
 
 
 if __name__ == "__main__":
