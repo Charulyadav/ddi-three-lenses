@@ -85,15 +85,15 @@ DEMO_DATA = {
    ]
   },
   {
-   "id": "DDI-DrugBank.d677.s1.p0",
-   "sentence": "as well as atropine and phosphorous insecticides.",
-   "drug1": "atropine",
-   "drug2": "phosphorous insecticides",
+   "id": "DDI-DrugBank.d645.s8.p0",
+   "sentence": "Terbinafine clearance is unaffected by cyclosporine.",
+   "drug1": "Terbinafine",
+   "drug2": "cyclosporine",
    "gold": "negative",
    "preds": [
     "negative",
     "negative",
-    "negative"
+    "mechanism"
    ]
   }
  ],
@@ -382,6 +382,7 @@ def rebuild_data():
         return out
 
     full = lambda i: (len(test[i]["sentence"].split()) >= 6 and test[i]["sentence"].strip()[-1:] in ".!?"
+                      and test[i]["sentence"].strip()[:1].isupper()
                       and test[i]["e1"]["text"].lower() != test[i]["e2"]["text"].lower())
     shortest = lambda ids: min(ids, key=lambda i: (len(test[i]["sentence"]), i))
     ok = lambda x, i: x[i] == test[i]["label"]
