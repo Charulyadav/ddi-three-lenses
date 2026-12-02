@@ -26,9 +26,10 @@ SEEDS = [1, 2, 3]
 
 def main():
     by_label = defaultdict(list)
-    for line in open(TRAIN):
-        r = json.loads(line)
-        by_label[r["label"]].append(r["instance_id"])
+    with open(TRAIN) as f:
+        for line in f:
+            r = json.loads(line)
+            by_label[r["label"]].append(r["instance_id"])
     os.makedirs(OUT, exist_ok=True)
     for seed in SEEDS:
         rng = random.Random(seed)
