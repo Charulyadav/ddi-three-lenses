@@ -2,7 +2,7 @@
 
 Prepared by Pavani for the whole team. This file is **content only**: paste it into the publication template (single or double column). Every number comes from files in this repo (`results/master_results.csv`, `results/comparison/`, `results/classical/`, `results/transformer_analysis/`, `results/llm_logs/`, `results/llm_analysis/`). It builds on `docs/report/pavani_dataset_and_classical.md` and `docs/report/cross_method_comparison.md`, which keep the longer versions of those parts.
 
-**Team, please check before submitting:** your own Methods, Results and Contributions paragraphs; and the references marked † in the reference list, which I could not open to verify.
+**Team, please check before submitting:** your own Methods, Results and Contributions paragraphs. All references have been checked against their source pages (Dec 3).
 
 ---
 
@@ -12,7 +12,7 @@ Prepared by Pavani for the whole team. This file is **content only**: paste it i
 
 ## Authors
 
-Pavani Jain (jain.pav@northeastern.edu) · Charul Yadav (lnu.char@northeastern.edu) · Tejas Prashant Vanjari (vanjari.t@northeastern.edu)
+Pavani Jain (jain.pav@northeastern.edu) · Charul (lnu.char@northeastern.edu) · Tejas Prashant Vanjari (vanjari.t@northeastern.edu)
 Northeastern University · CS6120 Natural Language Processing
 
 ## Contributions per member
@@ -20,7 +20,7 @@ Northeastern University · CS6120 Natural Language Processing
 | Member | Contributions |
 |---|---|
 | **Pavani Jain** | Shared data: instance files built from the official DDI 2013 XML (one instance per drug pair, original and placeholder versions), class statistics, and the shared learning-curve subsets. Classical method: scispaCy preprocessing and dependency paths, five feature groups, Logistic Regression / Linear SVM / XGBoost tuned with grouped cross-validation, class weighting vs downsampling, feature ablation, learning curve, feature-weight analysis, error analysis, comparison with published systems. Cross-method comparison: bootstrap confidence intervals and paired significance tests between methods, agreement analysis, hard-subset analysis, majority-vote ensemble. Team unit test file, project demo, and code reviews (PRs #14, #15). |
-| **Charul Yadav** | Shared repository, predictions file format and master results table. Transformer method: entity-marker and placeholder inputs, pair classifier with weighted loss, document-level validation split, tuning of BioClinical ModernBERT, the 2×2 architecture × domain-pretraining study (BERT, BioBERT, ModernBERT, BioClinical ModernBERT) with 3–5 seeds, markers vs placeholders, matched-step learning curve, epoch-budget check, memorization analysis (name-swap test, drug-coverage buckets, label-changed pairs). Combined report figures. |
+| **Charul** | Shared repository, predictions file format and master results table. Transformer method: entity-marker and placeholder inputs, pair classifier with weighted loss, document-level validation split, tuning of BioClinical ModernBERT, the 2×2 architecture × domain-pretraining study (BERT, BioBERT, ModernBERT, BioClinical ModernBERT) with 3–5 seeds, markers vs placeholders, matched-step learning curve, epoch-budget check, memorization analysis (name-swap test set, label-changed pairs). Training pipeline on free Kaggle GPUs (fp16 instead of emulated bf16, length-grouped batching, a two-GPU job queue; about 7× faster per epoch). Drug-coverage analysis for all three methods with bootstrap CIs and paired tests. Combined report figures and transformer unit tests (34). |
 | **Tejas Prashant Vanjari** | Shared evaluation script (micro P/R/F1 over the four interaction types, per-class F1, confusion matrix, file-format checks) and the master-table checker. LLM method: drug marking, label definitions, prompts, Pydantic JSON validation, zero-shot and few-shot prompting, LoRA fine-tuning of Qwen2.5-1.5B, validity and inference-time logging, LLM analysis (CIs, paired tests), and the cross-method analysis of error kinds (missed interactions, false alarms, wrong types). |
 | **All** | Shared rules (test set used only for final evaluation, one evaluation script), cross-method comparison, report writing, code review, presentation. |
 
@@ -72,20 +72,20 @@ Beyond the ranking, we find that:
 **The task and corpus.** The DDI corpus (Herrero-Zazo et al., 2013) annotates drug mentions and their interactions in DrugBank documents and MedLine abstracts. It was the benchmark of SemEval-2013 Task 9 (Segura-Bedmar et al., 2013).
 
 **Feature- and kernel-based systems.**
-- **The 2013 challenge** was won by FBK-irst (Chowdhury & Lavelli, 2013)†, a hybrid kernel method with negation and other linguistic features (F1 0.651). It was followed by WBI (Thomas et al., 2013)†, an ensemble of SVMs (0.609), and UTurku (Björne et al., 2013), built on the TEES system (≈0.59).
+- **The 2013 challenge** was won by FBK-irst (Chowdhury & Lavelli, 2013), a hybrid kernel method with negation and other linguistic features (F1 0.651). It was followed by WBI (Thomas et al., 2013), an ensemble of SVMs (0.609), and UTurku (Björne et al., 2013), built on the TEES system (≈0.59).
 - **Kim et al. (2015)** showed that a linear SVM with a rich set of lexical and syntactic features reaches 0.670. That makes it the closest prior work to our classical method.
 
 **Neural models before pretraining.** CNNs over word and position embeddings (Liu et al., 2016; 0.698) and hierarchical RNNs over the sentence and the shortest dependency path (Zhang et al., 2018) improved on feature-based systems. Asada et al. (2018) added the molecular structure of the drugs.
 
 **Pretrained transformers.**
-- **BERT** (Devlin et al., 2019)† and its biomedical variants changed the state of the art: BioBERT (Lee et al., 2020), the BLUE benchmark (Peng et al., 2019), and PubMedBERT with the BLURB benchmark (Gu et al., 2021). PubMedBERT reaches 0.824 micro F1 on DDI. Gu et al. also showed that pretraining on domain text from scratch helps more than continuing from general text.
+- **BERT** (Devlin et al., 2019) and its biomedical variants changed the state of the art: BioBERT (Lee et al., 2020), the BLUE benchmark (Peng et al., 2019), and PubMedBERT with the BLURB benchmark (Gu et al., 2021). PubMedBERT reaches 0.824 micro F1 on DDI. Gu et al. also showed that pretraining on domain text from scratch helps more than continuing from general text.
 - **ModernBERT** (Warner et al., 2024) modernizes the encoder architecture. BioClinical ModernBERT (Sounack et al., 2025) continues its pretraining on biomedical and clinical text.
 - **Input design:** entity markers around the target mentions are the standard input for relation classification (Baldini Soares et al., 2019; Zhou & Chen, 2022).
 - **Memorization:** Peng et al. (2020) showed that relation-extraction models can rely on entity names rather than context. That motivates our name-swap and coverage tests.
 
 **LLMs in biomedical NLP.**
 - Benchmarks of instruction-tuned LLMs find that zero- and few-shot prompting lags well behind fine-tuned models on biomedical relation extraction, while fine-tuning closes much of the gap (Chen et al., 2025; Jahan et al., 2024).
-- Parameter-efficient fine-tuning with LoRA (Hu et al., 2022) and QLoRA (Dettmers et al., 2023) makes adapting such models feasible on a single GPU. We use the open Qwen2.5 models (Qwen Team, 2024)†.
+- Parameter-efficient fine-tuning with LoRA (Hu et al., 2022) and QLoRA (Dettmers et al., 2023) makes adapting such models feasible on a single GPU. We use the open Qwen2.5 models (Qwen Team, 2024).
 
 **Evaluation practice.**
 - Significance testing in NLP is usually done with paired bootstrap or randomization tests (Berg-Kirkpatrick et al., 2012; Dror et al., 2018).
@@ -178,7 +178,7 @@ Three shared rules hold throughout:
   | `trigger_neg` | counts of hand-built trigger words for each type, and of negation cues, in the sentence, between the drugs and on the path | 16 |
   | `dist_count` | distance between the drugs, sentence length, number of other drugs, drug order, path length | 14 |
 
-- **Models.** Multinomial Logistic Regression, one-vs-rest Linear SVM (scikit-learn; Pedregosa et al., 2011†), and XGBoost (Chen & Guestrin, 2016†) with histogram trees, learning rate 0.1 and 50% feature subsampling.
+- **Models.** Multinomial Logistic Regression, one-vs-rest Linear SVM (scikit-learn; Pedregosa et al., 2011), and XGBoost (Chen & Guestrin, 2016) with histogram trees, learning rate 0.1 and 50% feature subsampling.
 - **Tuning.** 5-fold cross-validation on the training set, grouped by document, with TF-IDF refitted inside each fold.
   - Grid: C for the linear models; tree depth and number of trees for XGBoost.
   - Four ways of handling imbalance: none, class weighting, and downsampling negatives to 1:1 or 2:1 (training folds only).
@@ -187,16 +187,21 @@ Three shared rules hold throughout:
 
 ### 4.3 Fine-tuned transformers (Charul)
 
-- **Input:** the original sentence with the target drugs wrapped in entity markers (`[E1] … [/E1]`, `[E2] … [/E2]`). Alternatively, the placeholder sentence.
+- **Input:** the original sentence with the target drugs wrapped in entity markers (`[E1] … [/E1]`, `[E2] … [/E2]`, added to the tokenizer as new tokens). Alternatively, the placeholder sentence, where the model reads the DRUG1 and DRUG2 tokens instead of the start markers.
 - **Model:** a pretrained encoder; the hidden states at the two start markers are concatenated and passed to a linear layer over the five labels.
-- **Training:** weighted cross-entropy with balanced class weights; AdamW with linear warm-up; early stopping on validation micro F1 (patience 2).
-- **Hyperparameters:** tuned on the validation split for the main model, BioClinical ModernBERT: learning rate {2e-5, 3e-5, 5e-5}, batch size {16, 32}, two class-weighting schemes. Selected: learning rate 5e-5, batch 16, balanced weights, maximum length 512, up to 5 epochs. The same settings were reused for the other models.
+- **Training:** weighted cross-entropy with balanced class weights; AdamW (weight decay 0.01) with linear warm-up over the first 10% of steps and linear decay; early stopping on validation micro F1 (patience 2). Batches group pairs of similar length.
+- **Hyperparameters:** tuned on the validation split for the main model, BioClinical ModernBERT, one step at a time (5 runs, seed 1): learning rate 2e-5, 3e-5 and 5e-5 at batch 16; then, at the best learning rate, batch 32 and square-root class weights. Selected: learning rate 5e-5, batch 16, balanced weights, maximum length 512, up to 5 epochs. The same settings were reused for the other models.
 - **2×2 design:**
   - architecture {BERT, ModernBERT} × pretraining {general, biomedical};
   - that is: `bert-base-cased`, `dmis-lab/biobert-base-cased-v1.2`, `answerdotai/ModernBERT-base`, `thomas-sounack/BioClinical-ModernBERT-base`;
   - 5 seeds for the main model and 3 for the others;
   - an extra 10-epoch run for ModernBERT-base, which was still improving at epoch 5.
-- **Hardware:** Kaggle Tesla T4 GPUs with fp16.
+- **Learning curve:** the main model on the shared 10 / 25 / 50% subsets (3 subset seeds), dropping pairs from validation documents. Each subset gets up to the same number of optimizer steps as 5 epochs on the full data (50 / 20 / 10 epochs), with the same early stopping. A fixed 5 epochs left the small subsets undertrained.
+- **Memorization tests:**
+  - *Name swap:* both target drugs are renamed to random training drugs of the same entity type, and every mention of them in the sentence is renamed too, so the original name cannot leak through a second mention. Labels stay the same. This covers 5,687 of the 5,716 test pairs; the other 29 have discontinuous or overlapping mentions and are kept unchanged. We measure how many predictions change.
+  - *Drug coverage:* test pairs are grouped by how many of their two drugs appear in the training data, and by whether the exact pair is a training interaction (Section 4.5).
+  - *Label-changed pairs:* for test interactions whose exact pair is a training interaction with a *different* label, we check whether a model predicts the new label or repeats the training one. The placeholder model, which never sees drug names, serves as a control.
+- **Hardware:** Kaggle Tesla T4 GPUs with fp16 (bf16 is emulated on T4 and much slower).
 
 ### 4.4 LLM (Tejas)
 
@@ -311,6 +316,24 @@ The LLM's output validity was 97.4% (zero-shot), 97.2% (few-shot) and 100% (fine
 
 *Table 8: Error kinds (`results/comparison/errors/`), hard subsets (`results/comparison/subsets_by_method.csv`, `coverage/`) and agreement (`who_is_right.csv`). Transformer columns use the median seed unless noted.*
 
+**Memorization tests (transformers).**
+
+| Name swap: model (seeds) | Predictions that change: all pairs | Gold interactions | F1 original → swapped |
+|---|---|---|---|
+| BERT-base (3) | 2.1% | 6.5% | 0.780 → 0.788 |
+| BioBERT (3) | 2.0% | 5.5% | 0.776 → 0.776 |
+| ModernBERT-base, 5 epochs (3) | 4.9% | 14.2% | 0.638 → 0.648 |
+| BioClinical ModernBERT (2) | 1.5% | 5.2% | 0.804 → 0.803 |
+
+| Label-changed interactions (gold not *int*, n = 24) | Predicts the gold label | Repeats the training label |
+|---|---|---|
+| Transformer, entity markers (5 seeds) | 0.74 | 0.25 |
+| Transformer, placeholders (3 seeds, never sees names) | 0.75 | 0.25 |
+| Classical (XGBoost) | 0.46 | 0.38 |
+| LLM (fine-tuned) | 0.83 | 0.12 |
+
+*Table 9: Name swap on 5,687 test pairs (`results/transformer_analysis/name_swap.csv`; `results/figures/fig6_name_swap.png`; the main model's name-swap predictions come from seeds 4 and 5) and label-changed pairs (`results/comparison/coverage/label_changed.csv`). Of the 45 interactions whose exact pair had a different label in training, 21 are gold int pairs that were mostly effect in training. Every method, including the placeholder control, repeats the training label on 95 to 100% of them. That is the int/effect confusion, not memorization, so they are left out of this table.*
+
 **Ensemble.** A majority vote of the three methods (ties go to the transformer, a rule fixed in advance) gives a micro F1 of 0.803 (P 0.819, R 0.788).
 
 **Comparison with published systems** (same test set):
@@ -322,7 +345,7 @@ The LLM's output validity was 97.4% (zero-shot), 97.2% (few-shot) and 100% (fine
 | Kim et al. (2015) | linear SVM, rich features | 0.670 |
 | Liu et al. (2016) | CNN | 0.698 |
 | PubMedBERT (Gu et al., 2021) | fine-tuned BERT | 0.824 |
-| Ours: XGBoost / BioClinical ModernBERT (best seed) / LoRA LLM | | 0.671 / 0.818 / 0.743 |
+| Ours: XGBoost / BioClinical ModernBERT / LoRA LLM | | 0.671 / 0.782 (5-seed mean; best seed 0.818) / 0.743 |
 
 ---
 
@@ -352,7 +375,8 @@ The LLM's output validity was 97.4% (zero-shot), 97.2% (few-shot) and 100% (fine
    - Without these 390 pairs, the LLM and the transformer are nearly tied (0.793 vs 0.796).
 6. **Shared errors point to the annotation.** All three methods label the same *int* pairs as *effect* (37 of the 106 interactions that every method misses). An example is *"Concomitant use of alcohol with phentermine hydrochloride may result in an adverse drug interaction"* (gold: int; all three: effect). Three very different models agreeing suggests the *int*/*effect* boundary in the guidelines is ambiguous. *int* is the weakest class for every model (F1 0.47–0.55).
 7. **Little memorization of drug names.**
-   - Swapping the drug names changes only 1.5–2% of the transformers' predictions and leaves F1 unchanged.
+   - Swapping the drug names changes only 1.5–2.1% of the predictions of BERT-base, BioBERT and BioClinical ModernBERT (4.9% for ModernBERT-base) and leaves F1 unchanged (Table 9).
+   - On interactions whose label changed since training, the transformer predicts the new label as often as the placeholder model, which cannot see the names (0.74 vs 0.75).
    - No method does best on drug pairs seen in training.
    - The neural models hold up on drugs never seen in training, while the classical model drops to 0.551.
 
@@ -360,7 +384,7 @@ The LLM's output validity was 97.4% (zero-shot), 97.2% (few-shot) and 100% (fine
 - **Class imbalance:** solved with class weighting, which beat downsampling for every classical model.
 - **Overlapping and discontinuous drug mentions:** needed careful placeholder construction.
 - **A module-name clash** between the methods' code had to be handled when merging the unit tests.
-- **Free GPU limits:** Kaggle and Colab quotas and slow mixed precision on T4s (fixed by using fp16, about 7× faster).
+- **Free GPU limits:** Kaggle and Colab quotas, and slow training on T4s. Switching from emulated bf16 to fp16 and batching pairs of similar length cut an epoch from about 34 to 5 minutes.
 - **Undertrained runs:** the small learning-curve subsets, and ModernBERT-base at 5 epochs, were undertrained at first and had to be rerun with matched step budgets.
 - **Large seed variance,** which forced multi-seed reporting.
 
@@ -391,14 +415,14 @@ The LLM's output validity was 97.4% (zero-shot), 97.2% (few-shot) and 100% (fine
 
 1. Herrero-Zazo, M., Segura-Bedmar, I., Martínez, P., Declerck, T. (2013). The DDI corpus: An annotated corpus with pharmacological substances and drug–drug interactions. *J. Biomedical Informatics* 46(5). https://doi.org/10.1016/j.jbi.2013.07.011
 2. Segura-Bedmar, I., Martínez, P., Herrero-Zazo, M. (2013). SemEval-2013 Task 9: Extraction of Drug-Drug Interactions from Biomedical Texts. *SemEval*. https://aclanthology.org/S13-2056/
-3. Chowdhury, M. F. M., Lavelli, A. (2013). FBK-irst: A Multi-Phase Kernel Based Approach for Drug-Drug Interaction Detection and Classification that Exploits Linguistic Information. *SemEval*. †
-4. Thomas, P., Neves, M., Rocktäschel, T., Leser, U. (2013). WBI-DDI: Drug-Drug Interaction Extraction using Majority Voting. *SemEval*. †
-5. Björne, J., Kaewphan, S., Salakoski, T. (2013). UTurku: Drug Named Entity Recognition and Drug-Drug Interaction Extraction Using SVM Classification and Domain Knowledge. *SemEval*. https://aclanthology.org/S13-2105/ †
+3. Chowdhury, M. F. M., Lavelli, A. (2013). FBK-irst: A Multi-Phase Kernel Based Approach for Drug-Drug Interaction Detection and Classification that Exploits Linguistic Information. *SemEval*. https://aclanthology.org/S13-2057/
+4. Thomas, P., Neves, M., Rocktäschel, T., Leser, U. (2013). WBI-DDI: Drug-Drug Interaction Extraction using Majority Voting. *SemEval*. https://aclanthology.org/S13-2105/
+5. Björne, J., Kaewphan, S., Salakoski, T. (2013). UTurku: Drug Named Entity Recognition and Drug-Drug Interaction Extraction Using SVM Classification and Domain Knowledge. *SemEval*. https://aclanthology.org/S13-2108/
 6. Kim, S., Liu, H., Yeganova, L., Wilbur, W. J. (2015). Extracting drug–drug interactions from literature using a rich feature-based linear kernel approach. *J. Biomedical Informatics* 55:38–47. https://pmc.ncbi.nlm.nih.gov/articles/PMC4464931
 7. Liu, S., Tang, B., Chen, Q., Wang, X. (2016). Drug-Drug Interaction Extraction via Convolutional Neural Networks. *Comput. Math. Methods Med.* https://pmc.ncbi.nlm.nih.gov/articles/PMC4752975
 8. Zhang, Y., et al. (2018). Drug–drug interaction extraction via hierarchical RNNs on sequence and shortest dependency paths. *Bioinformatics* 34(5). https://doi.org/10.1093/bioinformatics/btx659
 9. Asada, M., Miwa, M., Sasaki, Y. (2018). Enhancing Drug-Drug Interaction Extraction from Texts by Molecular Structure Information. *ACL*. https://aclanthology.org/P18-2108/
-10. Devlin, J., Chang, M.-W., Lee, K., Toutanova, K. (2019). BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding. *NAACL*. https://aclanthology.org/N19-1423/ †
+10. Devlin, J., Chang, M.-W., Lee, K., Toutanova, K. (2019). BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding. *NAACL*. https://aclanthology.org/N19-1423/
 11. Lee, J., et al. (2020). BioBERT: a pre-trained biomedical language representation model for biomedical text mining. *Bioinformatics*. https://doi.org/10.1093/bioinformatics/btz682
 12. Peng, Y., Yan, S., Lu, Z. (2019). Transfer Learning in Biomedical Natural Language Processing: An Evaluation of BERT and ELMo on Ten Benchmarking Datasets. *BioNLP*. https://aclanthology.org/W19-5006/
 13. Gu, Y., et al. (2021). Domain-Specific Language Model Pretraining for Biomedical Natural Language Processing. *ACM Trans. Comput. Healthcare*. https://arxiv.org/abs/2007.15779
@@ -411,16 +435,16 @@ The LLM's output validity was 97.4% (zero-shot), 97.2% (few-shot) and 100% (fine
 20. Jahan, I., Laskar, M. T. R., Peng, C., Huang, J. X. (2024). A comprehensive evaluation of large language models on benchmark biomedical text processing tasks. *Computers in Biology and Medicine* 171:108189. https://doi.org/10.1016/j.compbiomed.2024.108189
 21. Hu, E. J., et al. (2022). LoRA: Low-Rank Adaptation of Large Language Models. *ICLR*. https://arxiv.org/abs/2106.09685
 22. Dettmers, T., Pagnoni, A., Holtzman, A., Zettlemoyer, L. (2023). QLoRA: Efficient Finetuning of Quantized LLMs. *NeurIPS*. https://arxiv.org/abs/2305.14314
-23. Qwen Team (2024). Qwen2.5 Technical Report. https://arxiv.org/abs/2412.15115 †
-24. Neumann, M., King, D., Beltagy, I., Ammar, W. (2019). ScispaCy: Fast and Robust Models for Biomedical Natural Language Processing. *BioNLP*. https://aclanthology.org/W19-5034/ †
-25. Pedregosa, F., et al. (2011). Scikit-learn: Machine Learning in Python. *JMLR* 12. †
-26. Chen, T., Guestrin, C. (2016). XGBoost: A Scalable Tree Boosting System. *KDD*. https://arxiv.org/abs/1603.02754 †
+23. Qwen Team (2024). Qwen2.5 Technical Report. https://arxiv.org/abs/2412.15115
+24. Neumann, M., King, D., Beltagy, I., Ammar, W. (2019). ScispaCy: Fast and Robust Models for Biomedical Natural Language Processing. *BioNLP*. https://aclanthology.org/W19-5034/
+25. Pedregosa, F., et al. (2011). Scikit-learn: Machine Learning in Python. *JMLR* 12:2825–2830. https://jmlr.org/papers/v12/pedregosa11a.html
+26. Chen, T., Guestrin, C. (2016). XGBoost: A Scalable Tree Boosting System. *KDD*. https://arxiv.org/abs/1603.02754
 27. Berg-Kirkpatrick, T., Burkett, D., Klein, D. (2012). An Empirical Investigation of Statistical Significance in NLP. *EMNLP*. https://aclanthology.org/D12-1091/
 28. Dror, R., Baumer, G., Shlomov, S., Reichart, R. (2018). The Hitchhiker's Guide to Testing Statistical Significance in Natural Language Processing. *ACL*. https://aclanthology.org/P18-1128/
 29. Reimers, N., Gurevych, I. (2017). Reporting Score Distributions Makes a Difference: Performance Study of LSTM-networks for Sequence Tagging. *EMNLP*. https://aclanthology.org/D17-1035/
 30. Dodge, J., et al. (2020). Fine-Tuning Pretrained Language Models: Weight Initializations, Data Orders, and Early Stopping. https://arxiv.org/abs/2002.06305
 
-*† = cited from memory and not opened during this project; please check title, authors and link before submitting. For the other entries the paper and link were confirmed; still double-check full author lists against the paper's own citation (e.g. on Google Scholar).*
+*All entries were checked against their ACL Anthology, arXiv, journal or DOI page. Double-check full author lists against each paper's own citation when formatting.*
 
 ---
 
@@ -470,7 +494,7 @@ python -m venv .venv && source .venv/bin/activate        # Windows: .venv\Script
 pip install -r methods/classical/requirements.txt        # classical method and its parser
 pip install -r methods/transformer/requirements.txt      # transformer (GPU needed for training)
 pip install -r methods/llm/requirements.txt              # LLM (GPU needed for fine-tuning)
-pip install pandas                                       # evaluation script
+pip install pandas matplotlib "numpy==1.26.4"           # evaluation and figures (keep numpy 1.26 for spaCy)
 ```
 The classical requirements include the scispaCy model `en_core_sci_sm` 0.5.4. The transformer and LLM runs were trained on Kaggle and Colab T4 GPUs. Their notebooks are in `methods/transformer/*.ipynb` and `methods/llm/colab_llm.ipynb`. Scoring, analysis and tests run on a CPU.
 
