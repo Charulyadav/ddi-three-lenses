@@ -18,7 +18,7 @@ import sys
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
-LABELS =["mechanism", "effect", "advise", "int", "negative"]
+LABELS = ["mechanism", "effect", "advise", "int", "negative"]
 MEANING = {
     "mechanism": "one drug changes how the body absorbs, metabolizes or clears the other",
     "effect": "taken together they cause a (pharmacodynamic) effect",
