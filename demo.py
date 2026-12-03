@@ -13,7 +13,12 @@ The file never reads any other file, so it can be copied and run anywhere on its
 """
 import sys
 
-LABELS = ["mechanism", "effect", "advise", "int", "negative"]
+# Print UTF-8 on every platform. Without this, the box-drawing and arrow characters crash on
+# Windows when the output is redirected (python demo.py > out.txt) or the console is not UTF-8.
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
+
+LABELS =["mechanism", "effect", "advise", "int", "negative"]
 MEANING = {
     "mechanism": "one drug changes how the body absorbs, metabolizes or clears the other",
     "effect": "taken together they cause a (pharmacodynamic) effect",
