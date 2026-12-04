@@ -1,8 +1,6 @@
 # Report content (all sections, in the required order)
 
-Prepared by Pavani for the whole team. This file is **content only**: paste it into the publication template (single or double column). Every number comes from files in this repo (`results/master_results.csv`, `results/comparison/`, `results/classical/`, `results/transformer_analysis/`, `results/llm_logs/`, `results/llm_analysis/`). It builds on `docs/report/pavani_dataset_and_classical.md` and `docs/report/cross_method_comparison.md`, which keep the longer versions of those parts.
-
-**Team, please check before submitting:** your own Methods, Results and Contributions paragraphs. All references have been checked against their source pages (Dec 3).
+Every number in this report comes from files in this repository (`results/master_results.csv`, `results/comparison/`, `results/classical/`, `results/transformer_analysis/`, `results/llm_logs/`, `results/llm_analysis/`).
 
 ---
 
