@@ -46,7 +46,7 @@ def run(root, master_rows):
     with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
         code = cmx.main(["--master", str(master), "--preds", str(preds), "--instances", str(inst),
                          "--no-ci", "--out", str(out)])
-    return code, pd.read_csv(out).fillna(""), buf.getvalue()
+    return code, pd.read_csv(out, keep_default_na=False), buf.getvalue()
 
 
 # micro F1: xgboost 0.8571 (TP 3, FN 1); seed1 1.0; seed2 0.8571; llm 0.8889 (TP 4, FP 1)

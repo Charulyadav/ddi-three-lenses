@@ -1,6 +1,6 @@
 """All unit tests for the DDI three-lenses project in one file.
 
-What it covers (169 tests):
+What it covers (173 tests):
   1. Data and splits + Classical   shared instance files, learning-curve splits, placeholder
                                    building, classical features, resampling, bootstrap stats and
                                    the Day 6 comparison helpers                  (owner: Pavani)
@@ -650,6 +650,18 @@ class TestEvalMetrics(unittest.TestCase):
                 self.assertAlmostEqual(per.loc[label, "f1"], f)
                 self.assertEqual(per.loc[label, "support"], s)
 
+    def test_macro_f1_is_the_mean_of_the_four_types(self):
+        # per-type F1: mechanism 0.8, effect 0.5, advise 2/3, int 0
+        self.assertAlmostEqual(ev.macro_f1(EV_GOLD, EV_PRED), (0.8 + 0.5 + 2 / 3 + 0) / 4)
+        self.assertEqual(ev.macro_f1(EV_GOLD, EV_GOLD), 1.0)
+
+    def test_detection_ignores_the_type(self):
+        d = ev.detection_scores(EV_GOLD, EV_PRED)
+        self.assertEqual((d["tp"], d["fp"], d["fn"]), (5, 2, 1))
+        self.assertAlmostEqual(d["f1"], 10 / 13)
+        wrong_type = ev.detection_scores(["effect"], ["mechanism"])
+        self.assertEqual((wrong_type["tp"], wrong_type["fp"], wrong_type["fn"]), (1, 0, 0))
+
     def test_confusion_matrix(self):
         cm = ev.confusion(EV_GOLD, EV_PRED)
         self.assertEqual(cm.shape, (5, 5))
@@ -791,6 +803,17 @@ class TestEvalSeeds(unittest.TestCase):
         self.assertAlmostEqual(s.loc[0, "micro_f1_mean"], 0.82)
         self.assertAlmostEqual(s.loc[0, "micro_f1_std"], 0.02)
 
+    def test_macro_and_detection_columns_are_scored_and_averaged(self):
+        rows = []
+        for seed, pred in ((1, EV_GOLD), (2, EV_PRED)):
+            rows += [{"instance_id": i, "gold": g, "pred": p, "method": "transformer", "run_id": f"m_seed{seed}"}
+                     for i, g, p in zip(EV_IDS, EV_GOLD, pred)]
+        by_run, _ = ev.score_runs(pd.DataFrame(rows))
+        self.assertEqual(list(by_run.columns[-4:]), ["macro_f1", "detection_precision", "detection_recall", "detection_f1"])
+        s = ev.summarise_seeds(by_run)
+        self.assertAlmostEqual(s.loc[0, "detection_f1_mean"], (1 + 10 / 13) / 2)
+        self.assertAlmostEqual(s.loc[0, "macro_f1_mean"], (1 + (0.8 + 0.5 + 2 / 3) / 4) / 2)
+
 
 class TestEvalCommandLine(unittest.TestCase):
     def test_examples_run_and_save_outputs(self):
@@ -866,7 +889,7 @@ def cm_run(root, master_rows):
     with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(io.StringIO()):
         code = cmx.main(["--master", str(master), "--preds", str(preds), "--instances", str(inst),
                          "--no-ci", "--out", str(out)])
-    return code, pd.read_csv(out).fillna(""), buf.getvalue()
+    return code, pd.read_csv(out, keep_default_na=False), buf.getvalue()
 
 
 # micro F1: xgboost 0.8571 (TP 3, FN 1); seed1 1.0; seed2 0.8571; llm 0.8889 (TP 4, FP 1)
@@ -1479,6 +1502,14 @@ class TestLLMDay6Helpers(unittest.TestCase):
         self.assertEqual(de.bucket(55, de.LENGTH_BUCKETS), "55+ words")
         self.assertEqual(de.bucket(2, de.DRUG_BUCKETS), "2 drugs")
         self.assertEqual(de.bucket(9, de.DRUG_BUCKETS), "8+ drugs")
+
+    def test_wrong_type_ties_are_ordered(self):
+        t = pd.DataFrame({"gold": ["mechanism", "effect", "int", "int"],
+                          "m": ["int", "int", "effect", "effect"]})
+        t["kind_m"] = "wrong_type"
+        out = de.wrong_type_confusions(t, ["m"])
+        self.assertEqual(list(zip(out["gold"], out["predicted"])),
+                         [("int", "effect"), ("effect", "int"), ("mechanism", "int")])
 
     def test_bad_run_spec(self):
         with self.assertRaises(SystemExit):

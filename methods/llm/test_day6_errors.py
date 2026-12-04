@@ -82,6 +82,14 @@ class TestHelpers(unittest.TestCase):
         self.assertEqual(de.bucket(2, de.DRUG_BUCKETS), "2 drugs")
         self.assertEqual(de.bucket(9, de.DRUG_BUCKETS), "8+ drugs")
 
+    def test_wrong_type_ties_are_ordered(self):
+        t = pd.DataFrame({"gold": ["mechanism", "effect", "int", "int"],
+                          "m": ["int", "int", "effect", "effect"]})
+        t["kind_m"] = "wrong_type"
+        out = de.wrong_type_confusions(t, ["m"])
+        self.assertEqual(list(zip(out["gold"], out["predicted"])),
+                         [("int", "effect"), ("effect", "int"), ("mechanism", "int")])
+
     def test_bad_run_spec(self):
         with self.assertRaises(SystemExit):
             de.expand_run("no-colon", Path("."))

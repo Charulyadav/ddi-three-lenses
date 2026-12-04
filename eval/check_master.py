@@ -3,7 +3,7 @@
 
 For every row of the master results table, this rescores the matching
 predictions file in preds/ with eval/evaluate.py and compares:
-  * micro_p, micro_r, micro_f1 and f1_<type> for single runs
+  * micro_p, micro_r, micro_f1, f1_<type>, macro_f1 and detection_f1 for single runs
   * the same columns for <group>_mean<N> rows (mean over the N seeds), plus the
     seed count and the sample std of micro F1 written in the notes
   * f1_ci_low / f1_ci_high, recomputed with methods/classical/stats.py
@@ -30,7 +30,8 @@ from pathlib import Path
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
-METRICS = {"micro_p": "micro_precision", "micro_r": "micro_recall", "micro_f1": "micro_f1"}
+METRICS = {"micro_p": "micro_precision", "micro_r": "micro_recall", "micro_f1": "micro_f1",
+           "macro_f1": "macro_f1", "detection_f1": "detection_f1"}
 SKIP_NAMES = ("smoke", "check", "dummy", "example")   # pipeline checks, not results (see .gitignore)
 MEAN_ROW = re.compile(r"^(?P<group>.+)_mean(?P<n>\d+)$")
 STD_IN_NOTES = re.compile(r"micro F1\s*([0-9]*\.[0-9]+)", re.IGNORECASE)
@@ -116,7 +117,7 @@ def check(master: pd.DataFrame, by_run: pd.DataFrame, seeds: pd.DataFrame, posit
                 if d > ci_tol:
                     issues.append(f"{mc} {have:.4f} vs {want:.4f}")
                 elif d > tol:
-                    notes.append(f"{mc} differs by {d:.4f}")
+                    notes.append(f"{mc} differs by {d:.4f} (separate bootstrap run; within noise, not an error)")
         status = "ok" if not issues else "different"
         rows.append({"method": method, "run_id": run, "status": status, "values_checked": checked,
                      "max_difference": round(worst, 4), "details": "; ".join(issues + notes)})

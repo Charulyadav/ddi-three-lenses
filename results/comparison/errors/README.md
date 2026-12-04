@@ -69,8 +69,8 @@ Long sentences and sentences with many drugs hold most of the negative pairs, so
 | advise | effect | 5 | 2 | 2 | 9 |
 | int | mechanism | 1 | 3 | 3 | 7 |
 | advise | int | 2 | 2 | 1 | 5 |
-| mechanism | int | 0 | 5 | 0 | 5 |
 | effect | int | 0 | 0 | 5 | 5 |
+| mechanism | int | 0 | 5 | 0 | 5 |
 
 `int` read as `effect` is the most common swap for every method (classical 38, transformer 40, llm 41). Pavani's comparison shows many of these are pairs all three methods get wrong, which points at the int/effect boundary in the annotation.
 

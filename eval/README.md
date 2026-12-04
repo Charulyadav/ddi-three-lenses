@@ -37,6 +37,8 @@ For every `method` + `run_id`:
 
 - **micro precision, recall and F1 over the four interaction types.** Rows where gold and prediction are both `negative` are ignored. A wrong interaction type (gold `effect`, predicted `mechanism`) counts as one false positive and one false negative.
 - **precision, recall, F1 and support for each interaction type**
+- **macro F1:** the unweighted mean of the four per-type F1 scores, so the rare `int` class counts as much as the others
+- **detection precision, recall and F1:** whether an interaction is found at all, ignoring its type (the other official DDI 2013 score). A wrong type still counts as a detected interaction.
 - **a 5 × 5 confusion matrix**, rows = gold, columns = prediction
 
 Runs that differ only by a `_seed<N>` ending (`bioclinical-modernbert_seed1`, `_seed2`, `_seed3`) are also reported as mean ± sample standard deviation. Other runs are never averaged together.
@@ -50,9 +52,11 @@ Runs that differ only by a `_seed<N>` ending (`bioclinical-modernbert_seed1`, `_
 ## Using the metrics in your own code
 
 ```python
-from eval.evaluate import micro_f1, micro_scores, per_label_scores, confusion
+from eval.evaluate import micro_f1, micro_scores, per_label_scores, macro_f1, detection_scores, confusion
 
-micro_f1(gold_list, pred_list)   # fast enough for bootstrap resampling
+micro_f1(gold_list, pred_list)            # fast enough for bootstrap resampling
+macro_f1(gold_list, pred_list)            # mean of the four per-type F1 scores
+detection_scores(gold_list, pred_list)    # dict with tp, fp, fn, precision, recall, f1
 ```
 
 ## Checking the master results table
@@ -67,7 +71,7 @@ For every row of `results/master_results.csv`, `check_master.py` rescores the ma
 ## Tests
 
 ```bash
-python -m unittest discover -s eval -v      # 30 tests, including check_master.py
+python -m unittest discover -s eval -v      # 33 tests, including check_master.py
 ```
 
 `eval/examples/` holds made-up files in the team format. The ten-row worked example (`llm_worked-example.csv`) must give P = 0.571, R = 0.667, F1 = 0.615.

@@ -17,6 +17,11 @@ Metrics, for every (method, run_id):
     both "negative" are not counted. A wrong interaction type counts as one
     false positive (predicted type) and one false negative (gold type).
   * precision, recall, F1 and support for each interaction type
+  * macro F1: the unweighted mean of the four per-type F1 scores, so the
+    rare int class counts as much as the others
+  * detection precision, recall and F1: whether an interaction is found at
+    all, ignoring its type (the other official DDI 2013 score). A wrong
+    interaction type still counts as a detected interaction.
   * a 5 x 5 confusion matrix (rows = gold, columns = prediction)
 Runs that differ only by a _seed<N> suffix (bioclinical-modernbert_seed1,
 _seed2, _seed3) are also summarised as mean and sample standard deviation.
@@ -27,8 +32,8 @@ Usage (from the repository root)
   python eval/evaluate.py preds/ --out results/eval --plots
   python eval/evaluate.py preds/ --instances data/processed/<test file>
 
-The functions micro_scores(), micro_f1(), per_label_scores() and confusion()
-can be imported, for example for bootstrap confidence intervals:
+The functions micro_scores(), micro_f1(), per_label_scores(), macro_f1(),
+detection_scores() and confusion() can be imported, for example for bootstrap confidence intervals:
   from eval.evaluate import micro_f1
 """
 from __future__ import annotations
@@ -113,6 +118,30 @@ def per_label_scores(gold: Sequence[str], pred: Sequence[str]) -> pd.DataFrame:
             "support": int(np.sum(g == label)),
         })
     return pd.DataFrame(rows).set_index("label")
+
+
+def macro_f1(gold: Sequence[str], pred: Sequence[str]) -> float:
+    """Unweighted mean of the per-type F1 over the four interaction types."""
+    return float(per_label_scores(gold, pred)["f1"].mean())
+
+
+def detection_scores(gold: Sequence[str], pred: Sequence[str]) -> dict:
+    """Detection P/R/F1: an interaction found or not, whatever its type."""
+    g = np.asarray(gold, dtype=object)
+    p = np.asarray(pred, dtype=object)
+    if g.shape != p.shape:
+        raise EvaluationError("gold and pred must have the same length")
+    gold_pos = np.isin(g, POSITIVE)
+    pred_pos = np.isin(p, POSITIVE)
+    tp = int(np.sum(gold_pos & pred_pos))
+    fp = int(np.sum(pred_pos & ~gold_pos))
+    fn = int(np.sum(gold_pos & ~pred_pos))
+    return {
+        "tp": tp, "fp": fp, "fn": fn,
+        "precision": _safe_div(tp, tp + fp),
+        "recall": _safe_div(tp, tp + fn),
+        "f1": _safe_div(2 * tp, 2 * tp + fp + fn),
+    }
 
 
 def confusion(gold: Sequence[str], pred: Sequence[str]) -> pd.DataFrame:
@@ -324,6 +353,9 @@ def score_runs(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
         }
         for label in POSITIVE:
             row[f"f1_{label}"] = per.loc[label, "f1"]
+        d = detection_scores(g["gold"], g["pred"])
+        row["macro_f1"] = float(per["f1"].mean())
+        row["detection_precision"], row["detection_recall"], row["detection_f1"] = d["precision"], d["recall"], d["f1"]
         rows.append(row)
         details[(method, run)] = {"per_label": per, "confusion": confusion(g["gold"], g["pred"])}
     return pd.DataFrame(rows), details
@@ -336,7 +368,7 @@ def summarise_seeds(by_run: pd.DataFrame) -> pd.DataFrame:
     tmp = by_run.copy()
     tmp["has_seed"] = tmp["run_id"].str.contains(SEED_SUFFIX)
     tmp["run_group"] = tmp["run_id"].str.replace(SEED_SUFFIX, "", regex=True)
-    metric_cols = [c for c in by_run.columns if c.startswith(("micro_", "f1_"))]
+    metric_cols = [c for c in by_run.columns if c.startswith(("micro_", "f1_", "macro_", "detection_"))]
     out = []
     for (method, group), g in tmp[tmp["has_seed"]].groupby(["method", "run_group"], sort=True):
         if len(g) < 2:
@@ -362,6 +394,8 @@ def print_report(by_run: pd.DataFrame, details: dict, seeds: pd.DataFrame, show_
         print(f"{r['method']} / {r['run_id']}   ({r['n_instances']} instances)")
         print(f"  micro  P={r['micro_precision']:.3f}  R={r['micro_recall']:.3f}  F1={r['micro_f1']:.3f}"
               f"   (TP={r['tp']} FP={r['fp']} FN={r['fn']})")
+        print(f"  macro F1={r['macro_f1']:.3f}   detection P={r['detection_precision']:.3f}  "
+              f"R={r['detection_recall']:.3f}  F1={r['detection_f1']:.3f}")
         per = details[key]["per_label"]
         for label in POSITIVE:
             p = per.loc[label]
@@ -378,7 +412,8 @@ def print_report(by_run: pd.DataFrame, details: dict, seeds: pd.DataFrame, show_
         print("Across seeds (mean ± sample std):")
         for _, s in seeds.iterrows():
             print(f"  {s['method']} / {s['run_group']} ({s['n_seeds']} seeds): micro F1 = "
-                  f"{s['micro_f1_mean']:.3f} ± {s['micro_f1_std']:.3f}")
+                  f"{s['micro_f1_mean']:.3f} ± {s['micro_f1_std']:.3f}, macro F1 = {s['macro_f1_mean']:.3f}, "
+                  f"detection F1 = {s['detection_f1_mean']:.3f}")
 
 
 def save_outputs(out_dir: Path, by_run: pd.DataFrame, details: dict, seeds: pd.DataFrame, plots: bool) -> None:

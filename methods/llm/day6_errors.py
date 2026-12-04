@@ -249,7 +249,10 @@ def wrong_type_confusions(t: pd.DataFrame, methods: list[str]) -> pd.DataFrame:
     wide = out.pivot_table(index=["gold", "predicted"], columns="method", values="pairs", fill_value=0, aggfunc="sum")
     wide = wide.reindex(columns=methods, fill_value=0).astype(int)
     wide["total"] = wide.sum(axis=1)
-    return wide.sort_values("total", ascending=False).reset_index()
+    wide = wide.reset_index()
+    # ties broken by gold then predicted label, so the order is the same on every run
+    return wide.sort_values(["total", "gold", "predicted"], ascending=[False, True, True],
+                            kind="mergesort").reset_index(drop=True)
 
 
 def llm_run_table(ev, preds_dir: Path, gold_by_id: dict) -> pd.DataFrame:

@@ -88,6 +88,18 @@ class TestMetrics(unittest.TestCase):
                 self.assertAlmostEqual(per.loc[label, "f1"], f)
                 self.assertEqual(per.loc[label, "support"], s)
 
+    def test_macro_f1_is_the_mean_of_the_four_types(self):
+        # per-type F1: mechanism 0.8, effect 0.5, advise 2/3, int 0
+        self.assertAlmostEqual(ev.macro_f1(GOLD, PRED), (0.8 + 0.5 + 2 / 3 + 0) / 4)
+        self.assertEqual(ev.macro_f1(GOLD, GOLD), 1.0)
+
+    def test_detection_ignores_the_type(self):
+        d = ev.detection_scores(GOLD, PRED)
+        self.assertEqual((d["tp"], d["fp"], d["fn"]), (5, 2, 1))
+        self.assertAlmostEqual(d["f1"], 10 / 13)
+        wrong_type = ev.detection_scores(["effect"], ["mechanism"])
+        self.assertEqual((wrong_type["tp"], wrong_type["fp"], wrong_type["fn"]), (1, 0, 0))
+
     def test_confusion_matrix(self):
         cm = ev.confusion(GOLD, PRED)
         self.assertEqual(cm.shape, (5, 5))
@@ -228,6 +240,17 @@ class TestSeeds(unittest.TestCase):
         self.assertEqual(s.loc[0, "run_group"], "bioclinical-modernbert")
         self.assertAlmostEqual(s.loc[0, "micro_f1_mean"], 0.82)
         self.assertAlmostEqual(s.loc[0, "micro_f1_std"], 0.02)
+
+    def test_macro_and_detection_columns_are_scored_and_averaged(self):
+        rows = []
+        for seed, pred in ((1, GOLD), (2, PRED)):
+            rows += [{"instance_id": i, "gold": g, "pred": p, "method": "transformer", "run_id": f"m_seed{seed}"}
+                     for i, g, p in zip(IDS, GOLD, pred)]
+        by_run, _ = ev.score_runs(pd.DataFrame(rows))
+        self.assertEqual(list(by_run.columns[-4:]), ["macro_f1", "detection_precision", "detection_recall", "detection_f1"])
+        s = ev.summarise_seeds(by_run)
+        self.assertAlmostEqual(s.loc[0, "detection_f1_mean"], (1 + 10 / 13) / 2)
+        self.assertAlmostEqual(s.loc[0, "macro_f1_mean"], (1 + (0.8 + 0.5 + 2 / 3) / 4) / 2)
 
 
 class TestCommandLine(unittest.TestCase):
