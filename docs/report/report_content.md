@@ -93,7 +93,91 @@ Beyond the ranking, we find that:
 
 ---
 
-## 3. Dataset
+## 3. Methods
+
+### 3.1 Overall design
+
+```mermaid
+flowchart TD
+    A[Official DDI 2013 XML] --> B[Shared instance files<br/>one row per drug pair<br/>original + DRUG1/DRUG2/DRUG0 sentence]
+    B --> C[Classical ML<br/>scispaCy parse → TF-IDF, dependency path,<br/>trigger and distance features<br/>LogReg / Linear SVM / XGBoost]
+    B --> D[Fine-tuned transformers<br/>entity markers → encoder → concatenated<br/>marker embeddings → linear head<br/>BERT / BioBERT / ModernBERT / BioClinical ModernBERT]
+    B --> E[LLM<br/>prompt with label definitions and DRUG1/DRUG2 tags<br/>Qwen2.5-1.5B: zero-shot, few-shot, LoRA<br/>Pydantic JSON check]
+    C --> F[Prediction files, one shared format]
+    D --> F
+    E --> F
+    F --> G[Shared evaluation script<br/>micro P/R/F1 over 4 interaction types, per-class F1]
+    G --> H[Cross-method comparison<br/>bootstrap CIs, paired tests, error kinds,<br/>hard subsets, coverage, learning curves, ensemble]
+```
+
+*Figure 1: Pipeline. If the template does not render Mermaid, the same figure in plain text:*
+`XML → shared instances → {classical | transformer | LLM} → prediction files → shared evaluation → comparison`.
+
+Three shared rules hold throughout:
+1. the test set is used only for final scoring;
+2. every reported number comes from one evaluation script;
+3. all methods read the same instance files.
+
+**Metric.** We report micro precision, recall and F1 over the four interaction types. Pairs where both the gold label and the prediction are *negative* are not counted, and a wrong interaction type counts as one false positive and one false negative. This is the official DDI 2013 measure. We also report per-class F1; macro F1, the unweighted mean of the four per-type F1 scores, so the rare *int* class counts as much as the others; and detection F1, which only asks whether an interaction is found, whatever its type (the other official DDI 2013 score).
+
+### 3.2 Classical machine learning (Pavani)
+
+- **Preprocessing.** Placeholder sentences are lowercased, tokenized, lemmatized and dependency-parsed with scispaCy (Neumann et al., 2019) (`en_core_sci_sm` 0.5.4). Placeholders are kept as single tokens, and stopwords are kept because they carry negation and advice cues.
+- **Features** (52,333 in total, fitted on training data only):
+
+  | Group | Features | Count |
+  |---|---|---|
+  | `sent_tfidf` | TF-IDF unigrams and bigrams over the whole sentence | 22,173 |
+  | `between_tfidf` | TF-IDF unigrams and bigrams over the lemmas between the drugs | 12,290 |
+  | `dep_path` | TF-IDF 1–3-grams over the shortest dependency path (e.g. `drug1 <nsubj decrease >dobj elimination >nmod drug2`) | 17,840 |
+  | `trigger_neg` | counts of hand-built trigger words for each type, and of negation cues, in the sentence, between the drugs and on the path | 16 |
+  | `dist_count` | distance between the drugs, sentence length, number of other drugs, drug order, path length | 14 |
+
+- **Models.** Multinomial Logistic Regression, one-vs-rest Linear SVM (scikit-learn; Pedregosa et al., 2011), and XGBoost (Chen & Guestrin, 2016) with histogram trees, learning rate 0.1 and 50% feature subsampling.
+- **Tuning.** 5-fold cross-validation on the training set, grouped by document, with TF-IDF refitted inside each fold.
+  - Grid: C for the linear models; tree depth and number of trees for XGBoost.
+  - Four ways of handling imbalance: none, class weighting, and downsampling negatives to 1:1 or 2:1 (training folds only).
+  - Selected settings, all with class weighting: Logistic Regression C = 30, Linear SVM C = 0.3, XGBoost depth 8 with 800 trees.
+  - The selected settings were retrained on the full training set.
+
+### 3.3 Fine-tuned transformers (Charul)
+
+- **Input:** the original sentence with the target drugs wrapped in entity markers (`[E1] … [/E1]`, `[E2] … [/E2]`, added to the tokenizer as new tokens). Alternatively, the placeholder sentence, where the model reads the DRUG1 and DRUG2 tokens instead of the start markers.
+- **Model:** a pretrained encoder; the hidden states at the two start markers are concatenated and passed to a linear layer over the five labels.
+- **Training:** weighted cross-entropy with balanced class weights; AdamW (weight decay 0.01) with linear warm-up over the first 10% of steps and linear decay; early stopping on validation micro F1 (patience 2). Batches group pairs of similar length.
+- **Hyperparameters:** tuned on the validation split for the main model, BioClinical ModernBERT, one step at a time (5 runs, seed 1): learning rate 2e-5, 3e-5 and 5e-5 at batch 16; then, at the best learning rate, batch 32 and square-root class weights. Selected: learning rate 5e-5, batch 16, balanced weights, maximum length 512, up to 5 epochs. The same settings were reused for the other models.
+- **2×2 design:**
+  - architecture {BERT, ModernBERT} × pretraining {general, biomedical};
+  - that is: `bert-base-cased`, `dmis-lab/biobert-base-cased-v1.2`, `answerdotai/ModernBERT-base`, `thomas-sounack/BioClinical-ModernBERT-base`;
+  - 5 seeds for the main model and 3 for the others;
+  - an extra 10-epoch run for ModernBERT-base, which was still improving at epoch 5.
+- **Learning curve:** the main model on the shared 10 / 25 / 50% subsets (3 subset seeds), dropping pairs from validation documents. Each subset gets up to the same number of optimizer steps as 5 epochs on the full data (50 / 20 / 10 epochs), with the same early stopping. A fixed 5 epochs left the small subsets undertrained.
+- **Memorization tests:**
+  - *Name swap:* both target drugs are renamed to random training drugs of the same entity type, and every mention of them in the sentence is renamed too, so the original name cannot leak through a second mention. Labels stay the same. This covers 5,687 of the 5,716 test pairs; the other 29 have discontinuous or overlapping mentions and are kept unchanged. We measure how many predictions change.
+  - *Drug coverage:* test pairs are grouped by how many of their two drugs appear in the training data, and by whether the exact pair is a training interaction (Section 3.5).
+  - *Label-changed pairs:* for test interactions whose exact pair is a training interaction with a *different* label, we check whether a model predicts the new label or repeats the training one. The placeholder model, which never sees drug names, serves as a control.
+- **Hardware:** Kaggle Tesla T4 GPUs with fp16 (bf16 is emulated on T4 and much slower).
+
+### 3.4 LLM (Tejas)
+
+- **Model:** Qwen2.5-1.5B-Instruct, run with greedy decoding.
+- **Prompt:** label definitions from the annotation guidelines and the sentence with the two drugs tagged `<DRUG1>`/`<DRUG2>`. The model must answer with JSON `{"label": "<label>"}`.
+- **Validation:** every answer is checked with a Pydantic schema. Invalid answers are scored as *negative* and logged.
+- **Settings:**
+  1. **zero-shot:** label definitions only;
+  2. **few-shot:** one fixed training example per label, *negative* included (5 examples), drawn from the training set with a fixed seed;
+  3. **LoRA fine-tuning:** rank 16, α = 32, dropout 0.05 on all linear layers (18.5M trainable of 1.54B parameters, 1.2%). Learning rate 2e-4, effective batch 16, one epoch over every interaction in the training documents outside the validation split (3,612) plus one randomly drawn negative per interaction (7,224 examples; that is 16.5% of the 21,866 negatives in those documents). A short prompt that lists the five labels without their definitions, and loss on the answer only. Validation micro F1 on 500 pairs from the validation documents was 0.763. The one-epoch, one-seed budget was set by free-GPU limits.
+
+### 3.5 Statistical analysis and comparison
+
+- **Confidence intervals:** 95% bootstrap confidence intervals with 2,000 resamples over test pairs, plus resampling of whole documents as a more conservative check.
+- **Paired tests:** paired bootstrap tests between systems (Berg-Kirkpatrick et al., 2012). For the transformer, every seed is tested separately.
+- **Analyses needing one run per method:** agreement, error patterns, subsets and the ensemble. For these we use the transformer's **median seed** (seed 4).
+- **Further analyses:** error kinds (missed, false alarm, wrong type), F1 on linguistically hard subsets, drug coverage (whether the target drugs appear in training), learning curves on the shared subsets, and a majority-vote ensemble whose tie-break rule was fixed in advance.
+
+---
+
+## 4. Dataset
 
 **Source.** We use the DDI Extraction 2013 corpus (Herrero-Zazo et al., 2013), with its official split into a training set and the test set of the DDI extraction task. It contains drug labels from DrugBank and research abstracts from MedLine.
 
@@ -135,90 +219,6 @@ The instances are built directly from the official XML (`data/raw/DDICorpus/`) r
 | Official test | all methods, **final evaluation only** | test documents of the DDI extraction task | 5,716 |
 
 *Table 2: Data splits. No setting was chosen using the test set.*
-
----
-
-## 4. Methods
-
-### 4.1 Overall design
-
-```mermaid
-flowchart TD
-    A[Official DDI 2013 XML] --> B[Shared instance files<br/>one row per drug pair<br/>original + DRUG1/DRUG2/DRUG0 sentence]
-    B --> C[Classical ML<br/>scispaCy parse → TF-IDF, dependency path,<br/>trigger and distance features<br/>LogReg / Linear SVM / XGBoost]
-    B --> D[Fine-tuned transformers<br/>entity markers → encoder → concatenated<br/>marker embeddings → linear head<br/>BERT / BioBERT / ModernBERT / BioClinical ModernBERT]
-    B --> E[LLM<br/>prompt with label definitions and DRUG1/DRUG2 tags<br/>Qwen2.5-1.5B: zero-shot, few-shot, LoRA<br/>Pydantic JSON check]
-    C --> F[Prediction files, one shared format]
-    D --> F
-    E --> F
-    F --> G[Shared evaluation script<br/>micro P/R/F1 over 4 interaction types, per-class F1]
-    G --> H[Cross-method comparison<br/>bootstrap CIs, paired tests, error kinds,<br/>hard subsets, coverage, learning curves, ensemble]
-```
-
-*Figure 1: Pipeline. If the template does not render Mermaid, the same figure in plain text:*
-`XML → shared instances → {classical | transformer | LLM} → prediction files → shared evaluation → comparison`.
-
-Three shared rules hold throughout:
-1. the test set is used only for final scoring;
-2. every reported number comes from one evaluation script;
-3. all methods read the same instance files.
-
-**Metric.** We report micro precision, recall and F1 over the four interaction types. Pairs where both the gold label and the prediction are *negative* are not counted, and a wrong interaction type counts as one false positive and one false negative. This is the official DDI 2013 measure. We also report per-class F1; macro F1, the unweighted mean of the four per-type F1 scores, so the rare *int* class counts as much as the others; and detection F1, which only asks whether an interaction is found, whatever its type (the other official DDI 2013 score).
-
-### 4.2 Classical machine learning (Pavani)
-
-- **Preprocessing.** Placeholder sentences are lowercased, tokenized, lemmatized and dependency-parsed with scispaCy (Neumann et al., 2019) (`en_core_sci_sm` 0.5.4). Placeholders are kept as single tokens, and stopwords are kept because they carry negation and advice cues.
-- **Features** (52,333 in total, fitted on training data only):
-
-  | Group | Features | Count |
-  |---|---|---|
-  | `sent_tfidf` | TF-IDF unigrams and bigrams over the whole sentence | 22,173 |
-  | `between_tfidf` | TF-IDF unigrams and bigrams over the lemmas between the drugs | 12,290 |
-  | `dep_path` | TF-IDF 1–3-grams over the shortest dependency path (e.g. `drug1 <nsubj decrease >dobj elimination >nmod drug2`) | 17,840 |
-  | `trigger_neg` | counts of hand-built trigger words for each type, and of negation cues, in the sentence, between the drugs and on the path | 16 |
-  | `dist_count` | distance between the drugs, sentence length, number of other drugs, drug order, path length | 14 |
-
-- **Models.** Multinomial Logistic Regression, one-vs-rest Linear SVM (scikit-learn; Pedregosa et al., 2011), and XGBoost (Chen & Guestrin, 2016) with histogram trees, learning rate 0.1 and 50% feature subsampling.
-- **Tuning.** 5-fold cross-validation on the training set, grouped by document, with TF-IDF refitted inside each fold.
-  - Grid: C for the linear models; tree depth and number of trees for XGBoost.
-  - Four ways of handling imbalance: none, class weighting, and downsampling negatives to 1:1 or 2:1 (training folds only).
-  - Selected settings, all with class weighting: Logistic Regression C = 30, Linear SVM C = 0.3, XGBoost depth 8 with 800 trees.
-  - The selected settings were retrained on the full training set.
-
-### 4.3 Fine-tuned transformers (Charul)
-
-- **Input:** the original sentence with the target drugs wrapped in entity markers (`[E1] … [/E1]`, `[E2] … [/E2]`, added to the tokenizer as new tokens). Alternatively, the placeholder sentence, where the model reads the DRUG1 and DRUG2 tokens instead of the start markers.
-- **Model:** a pretrained encoder; the hidden states at the two start markers are concatenated and passed to a linear layer over the five labels.
-- **Training:** weighted cross-entropy with balanced class weights; AdamW (weight decay 0.01) with linear warm-up over the first 10% of steps and linear decay; early stopping on validation micro F1 (patience 2). Batches group pairs of similar length.
-- **Hyperparameters:** tuned on the validation split for the main model, BioClinical ModernBERT, one step at a time (5 runs, seed 1): learning rate 2e-5, 3e-5 and 5e-5 at batch 16; then, at the best learning rate, batch 32 and square-root class weights. Selected: learning rate 5e-5, batch 16, balanced weights, maximum length 512, up to 5 epochs. The same settings were reused for the other models.
-- **2×2 design:**
-  - architecture {BERT, ModernBERT} × pretraining {general, biomedical};
-  - that is: `bert-base-cased`, `dmis-lab/biobert-base-cased-v1.2`, `answerdotai/ModernBERT-base`, `thomas-sounack/BioClinical-ModernBERT-base`;
-  - 5 seeds for the main model and 3 for the others;
-  - an extra 10-epoch run for ModernBERT-base, which was still improving at epoch 5.
-- **Learning curve:** the main model on the shared 10 / 25 / 50% subsets (3 subset seeds), dropping pairs from validation documents. Each subset gets up to the same number of optimizer steps as 5 epochs on the full data (50 / 20 / 10 epochs), with the same early stopping. A fixed 5 epochs left the small subsets undertrained.
-- **Memorization tests:**
-  - *Name swap:* both target drugs are renamed to random training drugs of the same entity type, and every mention of them in the sentence is renamed too, so the original name cannot leak through a second mention. Labels stay the same. This covers 5,687 of the 5,716 test pairs; the other 29 have discontinuous or overlapping mentions and are kept unchanged. We measure how many predictions change.
-  - *Drug coverage:* test pairs are grouped by how many of their two drugs appear in the training data, and by whether the exact pair is a training interaction (Section 4.5).
-  - *Label-changed pairs:* for test interactions whose exact pair is a training interaction with a *different* label, we check whether a model predicts the new label or repeats the training one. The placeholder model, which never sees drug names, serves as a control.
-- **Hardware:** Kaggle Tesla T4 GPUs with fp16 (bf16 is emulated on T4 and much slower).
-
-### 4.4 LLM (Tejas)
-
-- **Model:** Qwen2.5-1.5B-Instruct, run with greedy decoding.
-- **Prompt:** label definitions from the annotation guidelines and the sentence with the two drugs tagged `<DRUG1>`/`<DRUG2>`. The model must answer with JSON `{"label": "<label>"}`.
-- **Validation:** every answer is checked with a Pydantic schema. Invalid answers are scored as *negative* and logged.
-- **Settings:**
-  1. **zero-shot:** label definitions only;
-  2. **few-shot:** one fixed training example per label, *negative* included (5 examples), drawn from the training set with a fixed seed;
-  3. **LoRA fine-tuning:** rank 16, α = 32, dropout 0.05 on all linear layers (18.5M trainable of 1.54B parameters, 1.2%). Learning rate 2e-4, effective batch 16, one epoch over every interaction in the training documents outside the validation split (3,612) plus one randomly drawn negative per interaction (7,224 examples; that is 16.5% of the 21,866 negatives in those documents). A short prompt that lists the five labels without their definitions, and loss on the answer only. Validation micro F1 on 500 pairs from the validation documents was 0.763. The one-epoch, one-seed budget was set by free-GPU limits.
-
-### 4.5 Statistical analysis and comparison
-
-- **Confidence intervals:** 95% bootstrap confidence intervals with 2,000 resamples over test pairs, plus resampling of whole documents as a more conservative check.
-- **Paired tests:** paired bootstrap tests between systems (Berg-Kirkpatrick et al., 2012). For the transformer, every seed is tested separately.
-- **Analyses needing one run per method:** agreement, error patterns, subsets and the ensemble. For these we use the transformer's **median seed** (seed 4).
-- **Further analyses:** error kinds (missed, false alarm, wrong type), F1 on linguistically hard subsets, drug coverage (whether the target drugs appear in training), learning curves on the shared subsets, and a majority-vote ensemble whose tie-break rule was fixed in advance.
 
 ---
 
