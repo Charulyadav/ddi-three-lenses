@@ -11,6 +11,7 @@ from select_config import best_run, final_run_id, load_runs, promote, seed_comma
 
 
 def write_log(folder, tag, lr, f1s, bs=16, cw="balanced"):
+    """Write a fake tuning log with the given settings and per-epoch validation F1. Returns its run ID."""
     run_id = f"{tag}_bioclinical-modernbert_markers_seed1"
     history = [{"epoch": i + 1, "train_loss": 0.1, "val_p": f - 0.05, "val_r": f + 0.05, "val_f1": f}
                for i, f in enumerate(f1s)]
@@ -25,6 +26,7 @@ def write_log(folder, tag, lr, f1s, bs=16, cw="balanced"):
 
 
 class TestSelect(unittest.TestCase):
+    """Tests for picking, renaming and promoting the best tuning run."""
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.logs = os.path.join(self.tmp.name, "logs")

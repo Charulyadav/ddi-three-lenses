@@ -30,6 +30,7 @@ MODELS = ["logreg", "linsvm", "xgboost"]
 
 
 def best_configs():
+    """For each model, pick the strategy and parameters with the highest mean CV F1 in cv_results.csv."""
     rows = list(csv.DictReader(open(os.path.join(RESULTS, "cv_results.csv"))))
     best = {}
     for r in rows:
@@ -42,6 +43,9 @@ def best_configs():
 
 
 def main(models):
+    """Train the given models with their best CV settings on all of train and write test predictions,
+    model pickles, best_configs.json and timing.json.
+    """
     train, test = load_parsed("train"), load_parsed("test")
     y_tr = encode(train)
     cfgs = best_configs()

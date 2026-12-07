@@ -41,6 +41,7 @@ BEST = json.load(open(os.path.join(RESULTS, "best_configs.json")))
 
 
 def build_model(name):
+    """Return an unfitted model with its tuned settings from best_configs.json, and its imbalance strategy."""
     cfg = BEST[name]
     model = make_model(name, cfg["params"])
     if name != "xgboost" and cfg["strategy"] == "weighted":
@@ -49,6 +50,10 @@ def build_model(name):
 
 
 def train_and_predict(name, train_rows, test_rows, groups):
+    """Fit the feature groups and the tuned model on train_rows and predict test_rows.
+
+    Returns (predicted labels, training seconds, number of features).
+    """
     fb = FeatureBuilder(groups=groups)
     X_tr, X_te = fb.fit_transform(train_rows), fb.transform(test_rows)
     model, strategy = build_model(name)
@@ -62,6 +67,7 @@ def train_and_predict(name, train_rows, test_rows, groups):
 
 
 def write_preds(test_rows, pred, run_id):
+    """Write test predictions in the shared format to preds/classical_analysis/classical_<run_id>.csv."""
     os.makedirs(OUT_PREDS, exist_ok=True)
     path = os.path.join(OUT_PREDS, f"classical_{run_id}.csv")
     with open(path, "w", newline="") as f:
@@ -72,6 +78,7 @@ def write_preds(test_rows, pred, run_id):
 
 
 def score(test_rows, pred):
+    """Score predictions against the test gold labels with the shared micro P/R/F1."""
     return micro_scores([r["label"] for r in test_rows], pred)
 
 
@@ -86,6 +93,7 @@ def cv_ablation_linsvm(train_rows):
     splits = list(skf.split(np.zeros(len(y)), y, [r["document_id"] for r in train_rows]))
 
     def one(groups, tr, va):
+        """Train Linear SVM with the given feature groups on one CV fold and return its validation F1."""
         fb = FeatureBuilder(groups=groups)
         X_tr = fb.fit_transform([train_rows[i] for i in tr])
         X_va = fb.transform([train_rows[i] for i in va])
@@ -103,6 +111,7 @@ def cv_ablation_linsvm(train_rows):
 
 
 def ablation():
+    """Run the feature-group ablation for Linear SVM and XGBoost (test, plus CV for Linear SVM); write ablation.csv."""
     train, test = load_parsed("train"), load_parsed("test")
     cv = cv_ablation_linsvm(train)
     print("Linear SVM CV ablation done", flush=True)
@@ -134,6 +143,7 @@ def ablation():
 
 
 def learning_curve():
+    """Train Linear SVM and XGBoost on each training subset and on all of train, score on test; write learning_curve.csv."""
     train, test = load_parsed("train"), load_parsed("test")
     by_id = {r["instance_id"]: r for r in train}
     splits = os.path.join(REPO, "data", "splits")
@@ -163,4 +173,7 @@ def learning_curve():
 
 
 if __name__ == "__main__":
+    for split in ("train", "test"):
+        if not os.path.exists(os.path.join(HERE, "cache", f"{split}_parsed.jsonl")):
+            sys.exit(f"Missing methods/classical/cache/{split}_parsed.jsonl: run  python methods/classical/preprocess.py  first.")
     {"ablation": ablation, "lc": learning_curve}[sys.argv[1]]()

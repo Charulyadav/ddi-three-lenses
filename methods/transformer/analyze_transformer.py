@@ -52,12 +52,14 @@ EPOCH_TAG = "ep10"  # ModernBERT-base rerun with a 10-epoch budget
 
 
 def read_preds(path):
+    """Read a predictions CSV. Returns ({instance_id: predicted label}, method name of the file)."""
     with open(path, encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     return {r["instance_id"]: r["pred"] for r in rows}, rows[0]["method"] if rows else ""
 
 
 def scores(gold, pred):
+    """Micro P/R/F1 and per-class F1 (keys f1_<label>) of predictions against the gold labels."""
     m = team_eval.micro_scores(gold, pred)
     out = {"p": m["precision"], "r": m["recall"], "f1": m["f1"]}
     per = team_eval.per_label_scores(gold, pred)
@@ -67,6 +69,7 @@ def scores(gold, pred):
 
 
 def mean_std(values):
+    """Mean and sample std of the values, rounded to 4 places (blank strings when not computable)."""
     values = list(values)
     if not values:
         return "", ""
@@ -74,6 +77,7 @@ def mean_std(values):
 
 
 def write_csv(path, rows):
+    """Write a list of dict rows to a CSV, using the union of their keys as columns (no file if empty)."""
     if not rows:
         return
     fields = []
@@ -87,6 +91,7 @@ def write_csv(path, rows):
 
 
 def show(title, rows, cols):
+    """Print the given columns of the rows as a simple table under a title."""
     if not rows:
         return
     print(f"\n== {title}")
@@ -112,6 +117,7 @@ def group_runs(paths, test_ids, gold):
 
 
 def summarize_group(name, runs, test_ids, gold):
+    """One summary row for a seed group: mean and std of micro P/R/F1 and per-class F1 over its seeds."""
     per_run = [scores(gold, [preds[i] for i in test_ids]) for _, _, preds in runs]
     row = {"group": name, "n_seeds": len(runs), "seeds": " ".join(str(s) for s, _, _ in sorted(runs))}
     for k in ["p", "r", "f1"] + [f"f1_{lab}" for lab in POSITIVE]:
@@ -120,6 +126,7 @@ def summarize_group(name, runs, test_ids, gold):
 
 
 def main():
+    """Build every analysis table from the prediction files and write the CSVs to --out."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--preds_dir", default="preds")
     ap.add_argument("--analysis_dir", default="preds/transformer_analysis")
@@ -158,6 +165,7 @@ def main():
     # two protocols on the same subsets: fixed 5 epochs (Day 5) and matched optimizer steps
     # (tag "steps": more epochs for smaller subsets, see data.matched_step_epochs)
     def log_of(run_id):
+        """Training log (JSON) of a run, or an empty dict if the run has no log file."""
         path = os.path.join(args.log_dir, f"{run_id}.json")
         return json.load(open(path)) if os.path.exists(path) else {}
 

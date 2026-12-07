@@ -45,6 +45,10 @@ FIELDS = ["model", "strategy", "params", "f1_mean", "f1_std", "fold_f1s", "fit_s
 
 
 def make_folds(rows):
+    """Build the document-grouped, stratified CV folds with features fit on each fold's training part.
+
+    Returns a list of (X_tr, y_tr, X_va, y_va).
+    """
     y = encode(rows)
     groups = [r["document_id"] for r in rows]
     skf = StratifiedGroupKFold(n_splits=N_FOLDS, shuffle=True, random_state=SEED)
@@ -59,6 +63,7 @@ def make_folds(rows):
 
 
 def run_linear(name, strategy, params, fold):
+    """Fit one model, strategy and parameter setting on one fold; return (validation F1, fit seconds)."""
     X_tr, y_tr, X_va, y_va = fold
     X, y, w = resample(X_tr, y_tr, strategy)
     if name != "xgboost" and strategy == "weighted":
@@ -72,6 +77,7 @@ def run_linear(name, strategy, params, fold):
 
 
 def write(writer, f, model, strategy, params, f1s, secs):
+    """Write one CV result row (mean/std over folds), flush the file and print a summary line."""
     writer.writerow({
         "model": model, "strategy": strategy, "params": params,
         "f1_mean": round(float(np.mean(f1s)), 4), "f1_std": round(float(np.std(f1s)), 4),
@@ -84,6 +90,7 @@ def write(writer, f, model, strategy, params, f1s, secs):
 
 
 def main(models):
+    """Run the CV grid for the given models and append the results to cv_results.csv."""
     rows = load_parsed("train")
     folds = make_folds(rows)
     os.makedirs(RESULTS, exist_ok=True)

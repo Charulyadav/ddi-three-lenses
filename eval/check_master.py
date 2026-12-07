@@ -38,6 +38,7 @@ STD_IN_NOTES = re.compile(r"micro F1\s*([0-9]*\.[0-9]+)", re.IGNORECASE)
 
 
 def load_eval(root: Path = ROOT):
+    """Load eval/evaluate.py by file path and return it as a module."""
     spec = importlib.util.spec_from_file_location("team_evaluate", root / "eval" / "evaluate.py")
     mod = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = mod
@@ -46,6 +47,7 @@ def load_eval(root: Path = ROOT):
 
 
 def load_stats(root: Path = ROOT):
+    """Load methods/classical/stats.py as a module, or return None if the file is missing."""
     path = root / "methods" / "classical" / "stats.py"
     if not path.exists():
         return None
@@ -56,10 +58,12 @@ def load_stats(root: Path = ROOT):
 
 
 def prediction_files(preds_dir: Path) -> list[Path]:
+    """Return the sorted .csv files in preds_dir, leaving out smoke/check/dummy/example runs."""
     return [p for p in sorted(preds_dir.glob("*.csv")) if not any(x in p.name for x in SKIP_NAMES)]
 
 
 def _num(v):
+    """Convert v to a float; return None if it is empty, NaN or not a number."""
     try:
         x = float(v)
     except (TypeError, ValueError):
@@ -69,6 +73,10 @@ def _num(v):
 
 def check(master: pd.DataFrame, by_run: pd.DataFrame, seeds: pd.DataFrame, positive: list[str],
           ci: dict | None, tol: float = 0.0006, ci_tol: float = 0.004) -> pd.DataFrame:
+    """Compare each row of the master table with the eval script's scores and CIs.
+
+    Returns one row per master row (plus predictions files with no row) with a status and details.
+    """
     runs = {(r["method"], r["run_id"]): r for _, r in by_run.iterrows()}
     groups = {(r["method"], r["run_group"]): r for _, r in seeds.iterrows()} if not seeds.empty else {}
     cols = dict(METRICS, **{f"f1_{l}": f"f1_{l}" for l in positive})
@@ -128,6 +136,7 @@ def check(master: pd.DataFrame, by_run: pd.DataFrame, seeds: pd.DataFrame, posit
 
 
 def bootstrap_cis(stats, df: pd.DataFrame, ids: list[str], gold: list[str], n_boot: int = 2000) -> dict:
+    """Return {(method, run_id): (ci_low, ci_high)} for micro F1 from a seed-0 instance bootstrap."""
     W = stats.resample_weights(len(ids), n_boot=n_boot, seed=0)
     out = {}
     for (method, run), g in df.groupby(["method", "run_id"]):
@@ -138,6 +147,7 @@ def bootstrap_cis(stats, df: pd.DataFrame, ids: list[str], gold: list[str], n_bo
 
 
 def main(argv=None) -> int:
+    """Command-line entry point: check the master table and print a report. Returns the exit code."""
     ap = argparse.ArgumentParser(description="Check the master results table against eval/evaluate.py.")
     ap.add_argument("--master", default=str(ROOT / "results" / "master_results.csv"))
     ap.add_argument("--preds", default=str(ROOT / "preds"))

@@ -43,6 +43,7 @@ plt.rcParams.update({
 
 
 def read_csv(path):
+    """Read a CSV file into a list of dict rows."""
     with open(path, encoding="utf-8") as f:
         return list(csv.DictReader(f))
 
@@ -54,6 +55,7 @@ def fmt(value, places=3):
 
 
 def save(fig, out, name):
+    """Save the figure as <out>/<name>.png (200 dpi) and close it."""
     fig.savefig(os.path.join(out, f"{name}.png"), dpi=200, bbox_inches="tight")
     plt.close(fig)
     print("wrote", os.path.join(out, name) + ".png")
@@ -67,6 +69,7 @@ def seed_f1(master, group):
 
 # ---------------------------------------------------------------- fig 1
 def fig_main(master, out):
+    """Figure 1: test micro F1 of every method and model, with CIs or seed spread."""
     rows = []  # (label, method, f1, low, high, seed values, value as written in the CSV)
     for r in master:
         if r["method"] == "classical":
@@ -108,6 +111,7 @@ def fig_main(master, out):
 
 # ---------------------------------------------------------------- fig 2
 def fig_two_by_two(master, out):
+    """Figure 2: seed-level test F1 for architecture (BERT / ModernBERT) x pretraining domain."""
     cells = [("BERT", "general", "bert_markers", "BERT-base"), ("BERT", "biomedical", "biobert_markers", "BioBERT"),
              ("ModernBERT", "general", "modernbert_markers", "ModernBERT-base"),
              ("ModernBERT", "biomedical", "bioclinical-modernbert_markers", "BioClinical\nModernBERT")]
@@ -146,6 +150,7 @@ def fig_two_by_two(master, out):
 
 # ---------------------------------------------------------------- fig 3
 def fig_learning_curve(tr_lc, cl_lc, out):
+    """Figure 3: transformer vs classical test F1 on the shared 10/25/50/100% training subsets."""
     pcts = [10, 25, 50, 100]
     xs = {p: i for i, p in enumerate(pcts)}
     fig, ax = plt.subplots(figsize=(6.4, 4.0))
@@ -198,6 +203,7 @@ def fig_learning_curve(tr_lc, cl_lc, out):
 
 # ---------------------------------------------------------------- fig 4
 def fig_per_class(master, out):
+    """Figure 4: per-class test F1 of XGBoost, BioClinical ModernBERT (5 seeds) and the fine-tuned LLM."""
     by_id = {r["run_id"]: r for r in master}
     tr = [r for r in master if r["method"] == "transformer" and r["run_id"].startswith("bioclinical-modernbert_markers_seed")]
     runs = [("XGBoost", "classical", {k: float(by_id["xgboost_weighted"][f"f1_{k}"]) for k in LABELS}, None),
@@ -227,6 +233,7 @@ def fig_per_class(master, out):
 
 # ---------------------------------------------------------------- fig 5
 def fig_coverage(cov, out):
+    """Figure 5: test F1 per drug-coverage bucket for the three methods."""
     buckets = [("one drug seen", "one drug\nseen"), ("both drugs seen", "both drugs\nseen"),
                ("neither drug seen", "neither drug\nseen"), ("exact pair is a train interaction", "exact pair is a\ntrain interaction")]
     tr_mean = "transformer:mean of 5 seeds"
@@ -266,6 +273,7 @@ def fig_coverage(cov, out):
 
 # ---------------------------------------------------------------- fig 6
 def fig_name_swap(ns, out):
+    """Figure 6: share of predictions that change on the name-swapped test set, per model."""
     models = [("bert_markers", "BERT-base"), ("biobert_markers", "BioBERT"), ("modernbert_markers", "ModernBERT-base"),
               ("bioclinical-modernbert_markers", "BioClinical\nModernBERT")]
     rows = {r["run_id"].split(" (")[0]: r for r in ns if "(mean of" in r["run_id"]}
@@ -288,6 +296,7 @@ def fig_name_swap(ns, out):
 
 
 def main():
+    """Read the result CSVs and write all six figures to --out."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="results/figures")
     args = ap.parse_args()

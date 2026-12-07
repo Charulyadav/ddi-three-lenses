@@ -46,11 +46,13 @@ LLM = ["mechanism", "negative", "mechanism", "effect", "effect", "negative", "ne
 
 
 def write_preds(folder, method, run, preds):
+    """Write a predictions file for the example pairs to folder/<method>_<run>.csv."""
     pd.DataFrame({"instance_id": [p[0] for p in PAIRS], "gold": GOLD, "pred": preds,
                   "method": method, "run_id": run}).to_csv(folder / f"{method}_{run}.csv", index=False)
 
 
 def make_example(root: Path):
+    """Write the example predictions files and test instance file under root; return their paths."""
     preds = root / "preds"
     preds.mkdir()
     write_preds(preds, "classical", "xgboost_weighted", CLASSICAL)
@@ -70,6 +72,7 @@ def make_example(root: Path):
 
 
 class TestHelpers(unittest.TestCase):
+    """Tests for the small helpers in day6_errors.py: error kinds, buckets, swaps and run specs."""
     def test_kind_of(self):
         self.assertEqual(de.kind_of("effect", "effect"), "correct")
         self.assertEqual(de.kind_of("effect", "negative"), "missed")
@@ -96,6 +99,7 @@ class TestHelpers(unittest.TestCase):
 
 
 class TestEndToEnd(unittest.TestCase):
+    """Runs day6_errors.main on the example once and checks the files it writes."""
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()

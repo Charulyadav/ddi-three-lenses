@@ -48,11 +48,13 @@ PLACEHOLDER_SEEDS = [1, 2, 3]
 
 
 def read_preds(path):
+    """Read a predictions CSV into {instance_id: predicted label}."""
     with open(path, encoding="utf-8") as f:
         return {r["instance_id"]: r["pred"] for r in csv.DictReader(f)}
 
 
 def main():
+    """Compute per-bucket F1, CIs and significance tests for each method and write the coverage CSVs."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--preds_dir", default="preds")
     ap.add_argument("--out", default="results/comparison/coverage")

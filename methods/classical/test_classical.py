@@ -42,11 +42,13 @@ LABELS = ["mechanism", "effect", "advise", "int", "negative"]
 
 
 def load_jsonl(path):
+    """Read a JSONL file into a list of dicts."""
     with open(path) as f:
         return [json.loads(line) for line in f]
 
 
 def ent(eid, offsets, text="x"):
+    """Build a minimal entity dict with the given id and offsets."""
     return {"id": eid, "text": text, "type": "drug", "offsets": offsets}
 
 
@@ -60,6 +62,7 @@ def row(tokens, i1, i2, dep_path=(), lemmas=None):
 
 # --------------------------------------------------------------------------
 class TestOffsetsAndPlaceholders(unittest.TestCase):
+    """Checks character offsets and DRUG1/DRUG2/DRUG0 placeholder replacement in build_instances.py."""
     def test_offsets_become_end_exclusive(self):
         self.assertEqual(bi.parse_offsets("45-52"), [[45, 53]])
 
@@ -97,6 +100,7 @@ class TestOffsetsAndPlaceholders(unittest.TestCase):
 
 # --------------------------------------------------------------------------
 class TestInstanceFiles(unittest.TestCase):
+    """Checks the committed shared instance files: sizes, class counts, labels, IDs and offsets."""
     @classmethod
     def setUpClass(cls):
         cls.rows = {s: load_jsonl(os.path.join(PROCESSED, f"ddi_{s}_instances.jsonl"))
@@ -150,6 +154,7 @@ class TestInstanceFiles(unittest.TestCase):
 
 # --------------------------------------------------------------------------
 class TestLearningCurveSplits(unittest.TestCase):
+    """Checks that the shared 10/25/50% subsets are nested, stratified and reproducible."""
     @classmethod
     def setUpClass(cls):
         cls.train = {r["instance_id"]: r["label"]
@@ -157,6 +162,7 @@ class TestLearningCurveSplits(unittest.TestCase):
         cls.splits_dir = os.path.join(REPO, "data", "splits")
 
     def ids(self, pct, seed, folder=None):
+        """Return the instance IDs in the learning-curve subset file for pct and seed."""
         with open(os.path.join(folder or self.splits_dir, f"lc_{pct}_seed{seed}.txt")) as f:
             return set(f.read().split())
 
@@ -193,6 +199,7 @@ class TestLearningCurveSplits(unittest.TestCase):
 
 # --------------------------------------------------------------------------
 class TestFeatures(unittest.TestCase):
+    """Checks the feature groups, their column names and that vocabularies come from training data only."""
     def test_trigger_and_negation_counts(self):
         r = row(["drug1", "increase", "level", "of", "drug2", "not"], 0, 4,
                 dep_path=["drug1", "<nsubj", "increase", ">dobj", "drug2"])
@@ -216,6 +223,7 @@ class TestFeatures(unittest.TestCase):
         self.assertEqual([feats[k] for k in buckets], [0, 1, 0, 0, 0, 0])  # 3 tokens between
 
     def corpus(self):
+        """Return four small parsed rows used as a toy training corpus."""
         return [row(["drug1", "increases", "drug2", "levels"], 0, 2, ["drug1", "<nsubj", "increase", ">dobj", "drug2"]),
                 row(["drug1", "increases", "the", "drug2"], 0, 3, ["drug1", "<nsubj", "increase", ">dobj", "drug2"]),
                 row(["avoid", "drug1", "with", "drug2"], 1, 3, ["drug1", ">nmod", "drug2"]),
@@ -254,6 +262,7 @@ class TestFeatures(unittest.TestCase):
 
 # --------------------------------------------------------------------------
 class TestDependencyPath(unittest.TestCase):
+    """Checks shortest dependency path extraction with scispaCy (skipped if the model is missing)."""
     @classmethod
     def setUpClass(cls):
         try:
@@ -282,6 +291,7 @@ class TestDependencyPath(unittest.TestCase):
 
 # --------------------------------------------------------------------------
 class TestResampling(unittest.TestCase):
+    """Checks class weighting, negative downsampling and the CV tuning metric."""
     def setUp(self):
         self.y = np.array([0] * 10 + [1] * 10 + [4] * 80)   # 20 positives, 80 negatives
         self.X = np.arange(len(self.y)).reshape(-1, 1)
@@ -317,6 +327,7 @@ class TestResampling(unittest.TestCase):
 
 # --------------------------------------------------------------------------
 class TestStats(unittest.TestCase):
+    """Checks that bootstrap CIs and paired tests agree with the shared metric in eval/evaluate.py."""
     def setUp(self):
         rng = np.random.RandomState(1)
         self.gold = list(rng.choice(LABELS, 400, p=[.1, .1, .1, .05, .65]))
@@ -367,12 +378,14 @@ class TestStats(unittest.TestCase):
 
 # --------------------------------------------------------------------------
 class TestComparison(unittest.TestCase):
+    """Checks the Day 6 helpers: seed groups, median seed, kappa and test subsets."""
     @classmethod
     def setUpClass(cls):
         import day6_compare
         cls.d6 = day6_compare
 
     def write_pred(self, folder, method, run_id):
+        """Write a header-only predictions file for method and run_id into folder."""
         with open(os.path.join(folder, f"{method}_{run_id}.csv"), "w", newline="") as f:
             csv.writer(f).writerow(["instance_id", "gold", "pred", "method", "run_id"])
 

@@ -42,16 +42,22 @@ POSITIVE = LABELS[:4]
 
 
 def load_model(name):
-    with open(os.path.join(RESULTS, "models", f"{RUN[name]}.pkl"), "rb") as f:
+    """Load a classifier's saved final model and feature builder from results/classical/models/."""
+    path = os.path.join(RESULTS, "models", f"{RUN[name]}.pkl")
+    if not os.path.exists(path):
+        sys.exit(f"Missing results/classical/models/{RUN[name]}.pkl: run  python methods/classical/final_train.py  first.")
+    with open(path, "rb") as f:
         return pickle.load(f)
 
 
 def load_preds(name):
+    """Return {instance_id: predicted label} from a classifier's saved test predictions in preds/."""
     rows = list(csv.DictReader(open(os.path.join(PREDS, f"classical_{RUN[name]}.csv"))))
     return {r["instance_id"]: r["pred"] for r in rows}
 
 
 def write_csv(path, rows):
+    """Write a list of row dicts to a CSV file, with the first row's keys as the header."""
     with open(path, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
@@ -60,6 +66,7 @@ def write_csv(path, rows):
 
 # --------------------------------------------------------------------------
 def features(top_k=15):
+    """Write the top-weighted features per relation type (linear models) and XGBoost gain, overall and per group."""
     rows, groups = [], []
     for name in ["logreg", "linsvm"]:
         obj = load_model(name)
@@ -106,6 +113,7 @@ def features(top_k=15):
 
 # --------------------------------------------------------------------------
 def bootstrap(n_boot=2000):
+    """Bootstrap CIs and paired bootstrap tests for the three classifiers; fill the CI columns of master_results.csv."""
     test = load_instances("test")
     ids = [r["instance_id"] for r in test]
     gold = [r["label"] for r in test]
@@ -152,6 +160,9 @@ def bootstrap(n_boot=2000):
 
 # --------------------------------------------------------------------------
 def errors(n_examples=6):
+    """Error analysis of the test predictions: subset scores, frequent confusions, error lists and example errors."""
+    if not os.path.exists(os.path.join(HERE, "cache", "test_parsed.jsonl")):
+        sys.exit("Missing methods/classical/cache/test_parsed.jsonl: run  python methods/classical/preprocess.py  first.")
     test = {r["instance_id"]: r for r in load_instances("test")}
     parsed = {r["instance_id"]: r for r in load_parsed("test")}
     ids = list(test)

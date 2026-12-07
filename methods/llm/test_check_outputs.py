@@ -22,10 +22,12 @@ TRAIN = {"test_inference_time_sec": 0.3, "gpu": "NVIDIA L4", "train_time_min": 0
 
 
 def run(preds=PREDS, log=LOG):
+    """Run check_run on copies of the example predictions and log."""
     return check_run("fewshot-x", GOLD, copy.deepcopy(preds), copy.deepcopy(log), TRAIN)
 
 
 class TestCheckRun(unittest.TestCase):
+    """Tests for check_run(): a clean run passes and each kind of problem is reported."""
     def test_clean_run_passes(self):
         rep = run()
         self.assertTrue(rep["ok"], rep["problems"])

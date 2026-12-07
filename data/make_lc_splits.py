@@ -25,6 +25,7 @@ SEEDS = [1, 2, 3]
 
 
 def main():
+    """Write the nested, label-stratified 10/25/50% training subsets for seeds 1-3 to data/splits/."""
     by_label = defaultdict(list)
     with open(TRAIN) as f:
         for line in f:

@@ -21,6 +21,7 @@ PLACEHOLDERS = ["DRUG1", "DRUG2", "DRUG0"]
 
 
 def read_jsonl(path):
+    """Read a JSON Lines file into a list of dicts, skipping blank lines."""
     with open(path, encoding="utf-8") as f:
         return [json.loads(line) for line in f if line.strip()]
 
@@ -62,6 +63,7 @@ def insert_markers(sentence, e1, e2):
 
 
 def build_text(inst, mode):
+    """Model input text of an instance: the sentence with entity markers, or the placeholder sentence."""
     if mode == "markers":
         return insert_markers(inst["sentence"], inst["e1"], inst["e2"])
     if mode == "placeholder":

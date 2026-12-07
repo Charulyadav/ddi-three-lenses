@@ -16,6 +16,7 @@ REPO = HERE.parents[1]
 
 
 def pair(i, label, doc="DDI-DrugBank.d1", marked=True):
+    """Build a minimal pair dict for the tests."""
     return {"instance_id": f"{doc}.s0.p{i}", "label": label, "document_id": doc,
             "marked": "<DRUG1>a</DRUG1> b <DRUG2>c</DRUG2>" if marked else None, "e1_text": "a", "e2_text": "c"}
 
@@ -26,6 +27,7 @@ class FakeTokenizer:
         self.system_ok = system_ok
 
     def apply_chat_template(self, messages, tokenize=False, add_generation_prompt=True):
+        """Join the messages into '<role>content' text; raise if the system role is not supported."""
         if not self.system_ok and any(m["role"] == "system" for m in messages):
             raise ValueError("System role not supported")
         text = "".join(f"<{m['role']}>{m['content']}" for m in messages)
@@ -33,6 +35,7 @@ class FakeTokenizer:
 
 
 class TestSplits(unittest.TestCase):
+    """Tests for the document-level train/validation split and ID-file subsets."""
     def test_document_level_split(self):
         pairs = [pair(0, "effect", "DDI-DrugBank.d1"), pair(1, "negative", "DDI-DrugBank.d2"),
                  pair(2, "negative", "DDI-DrugBank.d1")]
@@ -70,6 +73,7 @@ class TestSplits(unittest.TestCase):
 
 
 class TestEpochSample(unittest.TestCase):
+    """Tests for epoch_sample(): interactions kept, negative ratio and seeding."""
     def setUp(self):
         self.pairs = ([pair(i, "effect") for i in range(10)] + [pair(100 + i, "negative") for i in range(100)]
                       + [pair(999, "negative", marked=False)])
@@ -94,6 +98,7 @@ class TestEpochSample(unittest.TestCase):
 
 
 class TestPrompts(unittest.TestCase):
+    """Tests for the system prompts, chat text and answer text used in fine-tuning."""
     def test_full_and_short_system_prompt(self):
         p = pair(0, "effect")
         self.assertEqual(fc.messages_for(p, "full")[0]["content"], SYSTEM_PROMPT)
@@ -117,6 +122,7 @@ class TestPrompts(unittest.TestCase):
 
 
 class TestEncoding(unittest.TestCase):
+    """Tests for encoding training examples, length-sorted batches and padding."""
     def test_loss_only_on_answer(self):
         ids, labels = fc.encode_example([1, 2, 3], [7, 8, 0], max_len=10)
         self.assertEqual(ids, [1, 2, 3, 7, 8, 0])

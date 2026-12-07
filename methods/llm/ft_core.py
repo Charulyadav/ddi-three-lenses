@@ -55,6 +55,7 @@ def epoch_sample(pairs: Sequence[dict], neg_ratio: float, seed: int) -> list[dic
 
 
 def system_prompt(style: str) -> str:
+    """Return the full or short system prompt; raise ValueError for any other style."""
     if style == "full":
         return SYSTEM_PROMPT
     if style == "short":
@@ -100,6 +101,7 @@ def encode_example(prompt_ids: Sequence[int], answer_ids: Sequence[int], max_len
 
 
 def answer_text(label: str) -> str:
+    """The target answer for training: the JSON string for label."""
     return answer_json(label)
 
 
@@ -110,6 +112,7 @@ def length_sorted_batches(lengths: Sequence[int], batch_size: int) -> list[list[
 
 
 def pad_right(seqs: Iterable[Sequence[int]], pad_value: int) -> list[list[int]]:
+    """Pad every sequence on the right with pad_value to the length of the longest one."""
     seqs = [list(s) for s in seqs]
     n = max(len(s) for s in seqs)
     return [s + [pad_value] * (n - len(s)) for s in seqs]

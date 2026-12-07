@@ -59,6 +59,7 @@ LLM_RUN_ORDER = ["zeroshot", "fewshot", "ft"]
 # loading
 # --------------------------------------------------------------------------
 def load_eval(root: Path = ROOT):
+    """Load eval/evaluate.py by file path and return it as a module; exit if it is missing."""
     path = root / "eval" / "evaluate.py"
     if not path.exists():
         raise SystemExit(f"Could not find {path}. Run this from inside the ddi-three-lenses repository.")
@@ -85,6 +86,10 @@ def expand_run(spec: str, preds_dir: Path) -> list[tuple[str, str, Path]]:
 
 
 def load_file(ev, path: Path, gold_by_id: dict) -> pd.DataFrame:
+    """Load one predictions file, replace gold with the instance file's labels, and index it by instance_id.
+
+    Exits if the coverage check fails.
+    """
     df, _warnings = ev.load_predictions([str(path)])
     df, problems, _more = ev.attach_gold(df, gold_by_id, False)
     if problems:
@@ -99,6 +104,7 @@ def median_seed(ev, runs: list[tuple[str, str, Path]], frames: dict) -> str:
 
 
 def load_instances(path: Path) -> pd.DataFrame:
+    """Read the test instances and return per-pair context: sentence, drug names and IDs, counts, source."""
     raw = pd.read_json(path, lines=True, dtype=False) if path.suffix == ".jsonl" else pd.read_csv(path, dtype=str)
     if "split" in raw.columns and (raw["split"] == "test").any():
         raw = raw[raw["split"] == "test"]
@@ -121,6 +127,7 @@ def load_instances(path: Path) -> pd.DataFrame:
 
 
 def bucket(value: int, buckets) -> str:
+    """Return the name of the (low, high, name) bucket that contains value."""
     return next(name for lo, hi, name in buckets if lo <= value <= hi)
 
 
@@ -128,6 +135,7 @@ def bucket(value: int, buckets) -> str:
 # analysis
 # --------------------------------------------------------------------------
 def kind_of(gold: str, pred: str) -> str:
+    """Classify one prediction as correct, missed, false_alarm or wrong_type."""
     if gold == pred:
         return "correct"
     if pred == "negative":
@@ -172,6 +180,7 @@ def build_table(info: pd.DataFrame, preds: dict) -> pd.DataFrame:
 
 
 def error_types(ev, t: pd.DataFrame, methods: list[str]) -> pd.DataFrame:
+    """Per method: scores, counts of each error kind, and errors unique to it or shared by all methods."""
     wrong = {m: t[f"kind_{m}"] != "correct" for m in methods}
     rows = []
     for m in methods:
@@ -222,6 +231,7 @@ def false_alarm_table(ev, t: pd.DataFrame, methods: list[str]) -> pd.DataFrame:
 
 
 def errors_by(ev, t: pd.DataFrame, methods: list[str], col: str, order: list[str]) -> pd.DataFrame:
+    """Per bucket of column col: pair counts, each method's micro F1 and its counts of each error kind."""
     rows = []
     for b in order:
         g = t[t[col] == b]
@@ -238,6 +248,7 @@ def errors_by(ev, t: pd.DataFrame, methods: list[str], col: str, order: list[str
 
 
 def wrong_type_confusions(t: pd.DataFrame, methods: list[str]) -> pd.DataFrame:
+    """Count (gold, predicted) swaps among wrong-type errors per method, most common first."""
     rows = []
     for m in methods:
         w = t[t[f"kind_{m}"] == "wrong_type"]
@@ -256,6 +267,7 @@ def wrong_type_confusions(t: pd.DataFrame, methods: list[str]) -> pd.DataFrame:
 
 
 def llm_run_table(ev, preds_dir: Path, gold_by_id: dict) -> pd.DataFrame:
+    """Scores and error-kind counts for every LLM predictions file in preds_dir (smoke/test runs skipped)."""
     rows = []
     for path in sorted(preds_dir.glob("llm_*.csv")):
         if any(x in path.name for x in ("smoke", "check", "dummy", "example")):
@@ -299,6 +311,7 @@ def negatives_seen(root: Path = ROOT):
 
 
 def examples(t: pd.DataFrame, methods: list[str], mask) -> pd.DataFrame:
+    """Return the pairs selected by mask with their context and each method's prediction."""
     cols = (["sentence_id", "source", "gold"] + methods +
             ["drug1", "drug2", "real_interactions_in_sentence", "sentence", "n_drugs", "n_words"])
     out = t.loc[mask, cols].rename(columns={m: f"pred_{m}" for m in methods})
@@ -309,10 +322,12 @@ def examples(t: pd.DataFrame, methods: list[str], mask) -> pd.DataFrame:
 # output
 # --------------------------------------------------------------------------
 def md_table(df: pd.DataFrame, floats: int = 3) -> str:
+    """Return the DataFrame as a Markdown table, with floats rounded (1 decimal for *pct columns)."""
     if df is None or df.empty:
         return "_(none)_\n"
     cols = list(map(str, df.columns))
     def fmt(v, c):
+        """Format one cell value for the Markdown table."""
         if isinstance(v, (float, np.floating)):
             return "" if np.isnan(v) else f"{v:.{1 if c.endswith('pct') else floats}f}"
         return str(v).replace("|", "/")
@@ -322,6 +337,7 @@ def md_table(df: pd.DataFrame, floats: int = 3) -> str:
 
 
 def ratio(a: float, b: float) -> str:
+    """Return a / b formatted like '2.5x', or 'n/a' when b is zero."""
     return f"{a / b:.1f}x" if b else "n/a"
 
 
@@ -357,6 +373,7 @@ def example_sentence(t: pd.DataFrame, methods: list[str]) -> str | None:
 def write_summary(path: Path, chosen: dict, et: pd.DataFrame, fa: pd.DataFrame, by_len: pd.DataFrame,
                   by_drugs: pd.DataFrame, conf: pd.DataFrame, llm_runs: pd.DataFrame, methods: list[str],
                   t: pd.DataFrame, seed_note: str | None = None) -> None:
+    """Write the README.md summary: all result tables plus the main findings in words."""
     e = et.set_index("method")
     f = fa.set_index("method")
     lines = ["# Day 6: what kinds of errors each method makes", "",
@@ -425,6 +442,7 @@ def write_summary(path: Path, chosen: dict, et: pd.DataFrame, fa: pd.DataFrame, 
         lines += ["- Examples: `examples/llm_repeated_mention_false_alarms.csv` (each row lists the real interaction "
                   "in the same sentence).", ""]
     def compact(df):
+        """Keep only the bucket, count, F1, false-alarm and missed columns that exist in df."""
         keep = ["bucket", "pairs", "interactions"] + [f"f1_{m}" for m in methods] + \
                [f"false_alarm_{m}" for m in methods] + [f"missed_{m}" for m in methods]
         return df[[c for c in keep if c in df.columns]]
@@ -445,6 +463,7 @@ def write_summary(path: Path, chosen: dict, et: pd.DataFrame, fa: pd.DataFrame, 
 
 
 def plot_kinds(et: pd.DataFrame, fa: pd.DataFrame, path: Path) -> None:
+    """Save a two-panel bar chart: error kinds per method and false-alarm rates on negative pairs."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -484,6 +503,7 @@ def plot_kinds(et: pd.DataFrame, fa: pd.DataFrame, path: Path) -> None:
 # main
 # --------------------------------------------------------------------------
 def main(argv=None) -> int:
+    """Command-line entry point: run the whole error analysis and write all outputs. Returns 0."""
     ap = argparse.ArgumentParser(description="Day 6: kinds of errors per method (adds to Pavani's day6_compare.py).")
     ap.add_argument("--runs", nargs="+", default=DEFAULT_RUNS, help="<method>:<run_id or seed group> (default: Pavani's Day 6 runs)")
     ap.add_argument("--preds", default=str(ROOT / "preds"))

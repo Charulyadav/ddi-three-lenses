@@ -70,6 +70,10 @@ def expand_runs(specs, preds_dir):
 
 
 def load_runs(runs, test):
+    """Load each run's predictions, check format and coverage against the test gold labels.
+
+    Returns {'method:run_id': {instance_id: pred}}.
+    """
     gold_by_id = {i: r["label"] for i, r in test.items()}
     preds = {}
     for method, run_id, path in runs:
@@ -84,6 +88,7 @@ def load_runs(runs, test):
 
 
 def write_csv(path, rows):
+    """Write a list of row dicts to a CSV file (header from the first row); do nothing if it is empty."""
     if not rows:
         return
     with open(path, "w", newline="") as f:
@@ -93,6 +98,7 @@ def write_csv(path, rows):
 
 
 def kappa(a, b):
+    """Return (raw agreement, Cohen's kappa) between two lists of labels."""
     a, b = np.asarray(a, dtype=object), np.asarray(b, dtype=object)
     po = float(np.mean(a == b))
     pe = sum(float(np.mean(a == l)) * float(np.mean(b == l)) for l in LABELS)
@@ -101,6 +107,7 @@ def kappa(a, b):
 
 # --------------------------------------------------------------------------
 def significance(preds, ids, gold, docs, out, n_boot):
+    """Write bootstrap CIs of micro F1 for every run and paired bootstrap tests between runs of different methods."""
     W_inst = stats.resample_weights(len(ids), n_boot=n_boot, seed=0)
     W_doc = stats.resample_weights(len(ids), groups=docs, n_boot=n_boot, seed=0)
     P = {k: [v[i] for i in ids] for k, v in preds.items()}
@@ -143,12 +150,17 @@ def pick_one_per_method(preds, ids, gold):
 
 
 def who_is_right(preds, test, parsed, ids, out):
+    """With one run per method, count which methods get each test pair right; write agreement and subset scores.
+
+    Returns the chosen run for each method.
+    """
     chosen = pick_one_per_method(preds, ids, [test[i]["label"] for i in ids])
     methods = list(chosen)
     print("  runs used:", ", ".join(chosen.values()))
     right = {m: {i: preds[chosen[m]][i] == test[i]["label"] for i in ids} for m in methods}
 
     def pattern(i):
+        """Name which methods get pair i right ('all right', 'all wrong' or 'only ... right')."""
         ok = [m for m in methods if right[m][i]]
         if len(ok) == len(methods):
             return "all right"
@@ -200,6 +212,7 @@ def who_is_right(preds, test, parsed, ids, out):
 
 
 def ensemble(preds, chosen, test, ids, out):
+    """Score a majority vote of the chosen runs (ties go to the first run) and write its predictions and scores."""
     order = list(chosen.values())  # tie-break: first run on the command line
     pred = []
     for i in ids:
@@ -221,6 +234,7 @@ def ensemble(preds, chosen, test, ids, out):
 
 # --------------------------------------------------------------------------
 def main(argv=None):
+    """Parse the command line and run the significance, who-is-right and optional ensemble analyses."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--runs", nargs="+", required=True, help="<method>:<run_id or seed group>")
     ap.add_argument("--preds-dir", default=os.path.join(REPO, "preds"))
@@ -228,6 +242,8 @@ def main(argv=None):
     ap.add_argument("--n-boot", type=int, default=2000)
     ap.add_argument("--skip-ensemble", action="store_true")
     args = ap.parse_args(argv)
+    if not os.path.exists(os.path.join(HERE, "cache", "test_parsed.jsonl")):
+        sys.exit("Missing methods/classical/cache/test_parsed.jsonl: run  python methods/classical/preprocess.py  first.")
 
     test = {r["instance_id"]: r for r in load_instances("test")}
     parsed = {r["instance_id"]: r for r in load_parsed("test")}

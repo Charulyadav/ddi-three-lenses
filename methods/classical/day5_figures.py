@@ -34,6 +34,7 @@ plt.rcParams.update({
 
 
 def top_features(k=10):
+    """Plot the top-k Logistic Regression weights for each relation type (top_features_logreg.png)."""
     rows = [r for r in csv.DictReader(open(os.path.join(RES, "day5", "top_features_linear.csv")))
             if r["model"] == "logreg" and int(r["rank"]) <= k]
     fig, axes = plt.subplots(2, 2, figsize=(10, 6.4))
@@ -63,6 +64,7 @@ def top_features(k=10):
 
 
 def learning_curve():
+    """Plot test micro F1 against training size for XGBoost and Linear SVM, mean +/- std over seeds (learning_curve.png)."""
     rows = list(csv.DictReader(open(os.path.join(RES, "learning_curve.csv"))))
     fig, ax = plt.subplots(figsize=(6.4, 4))
     for model, color, label in [("xgboost", S1, "XGBoost"), ("linsvm", S2, "Linear SVM")]:

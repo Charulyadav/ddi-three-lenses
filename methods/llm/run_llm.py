@@ -46,6 +46,7 @@ COLUMNS = ["instance_id", "gold", "pred", "method", "run_id"]
 
 
 def parse_args(argv=None):
+    """Parse the command-line options for a prompted-LLM run."""
     ap = argparse.ArgumentParser(description="Prompted-LLM predictions for DDI pairs.")
     ap.add_argument("--backend", default="dummy", choices=["dummy", "gemini", "openai", "hf"])
     ap.add_argument("--model", help="model name (required for gemini, openai and hf)")
@@ -66,6 +67,7 @@ def parse_args(argv=None):
 
 
 def _load(split: str, path: str | None) -> tuple[list[dict], Path]:
+    """Load the pairs of a split (from path or the default file), print a summary, and return (pairs, path)."""
     p = Path(path) if path else find_instance_file(split)
     pairs, problems = load_pairs(p, split)
     print(f"Loaded {len(pairs)} {split} pairs from {p.relative_to(REPO) if p.is_relative_to(REPO) else p}")
@@ -77,6 +79,7 @@ def _load(split: str, path: str | None) -> tuple[list[dict], Path]:
 
 
 def preview(args) -> int:
+    """Print a few marked sentences and the full prompt for the first pair, without calling a model."""
     pairs, _ = _load(args.split, args.test_file if args.split == "test" else args.train_file)
     examples = []
     if args.few_shot:
@@ -97,6 +100,7 @@ def preview(args) -> int:
 
 
 def _read_log(path: Path) -> list[dict]:
+    """Return the records in a run's JSONL log, or [] if it does not exist yet."""
     if not path.exists():
         return []
     with open(path, encoding="utf-8") as f:
@@ -104,6 +108,10 @@ def _read_log(path: Path) -> list[dict]:
 
 
 def run(args) -> int:
+    """Label the pairs with the chosen backend, resuming from the log, then write the predictions file.
+
+    Returns 0 on success, 1 on bad settings, 3 if stopped early.
+    """
     if not args.run_id or not RUN_ID.match(args.run_id):
         print("Error: --run-id must be lowercase letters, digits, '.', '_' or '-', e.g. zeroshot-gemini", file=sys.stderr)
         return 1
@@ -223,6 +231,7 @@ def run(args) -> int:
 
 
 def main(argv=None) -> int:
+    """Command-line entry point: preview or run, and return the exit code."""
     args = parse_args(argv)
     try:
         return preview(args) if args.preview else run(args)

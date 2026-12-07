@@ -25,6 +25,7 @@ COLUMNS = ["run_id", "lr", "batch_size", "class_weight", "max_len", "best_epoch"
 
 
 def load_runs(log_dir):
+    """Read every tuning log in log_dir into a summary dict (settings and best-epoch validation scores)."""
     runs = []
     for path in sorted(glob.glob(os.path.join(log_dir, "*.json"))):
         with open(path, encoding="utf-8") as f:
@@ -57,6 +58,7 @@ def final_run_id(run):
 
 
 def promote(run, tuning_preds, preds_dir, tuning_logs, log_dir):
+    """Copy the run's predictions and log to the final (untagged) names. Returns the new predictions path."""
     new_id = final_run_id(run)
     src = os.path.join(tuning_preds, f"transformer_{run['run_id']}.csv")
     dst = os.path.join(preds_dir, f"transformer_{new_id}.csv")
@@ -79,6 +81,7 @@ def promote(run, tuning_preds, preds_dir, tuning_logs, log_dir):
 
 
 def seed_command(run, seed):
+    """train.py command line that repeats the run's settings with another seed."""
     a = run["args"]
     parts = ["python methods/transformer/train.py", f"--model {a['model']}", f"--input {a['input']}",
              f"--lr {a['lr']}", f"--batch_size {a['batch_size']}", f"--epochs {a['epochs']}",
@@ -88,6 +91,7 @@ def seed_command(run, seed):
 
 
 def main():
+    """Print the tuning table and best run, optionally promote it, and print commands for the remaining seeds."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--log_dir", default="results/transformer_logs/tuning")
     ap.add_argument("--tuning_preds", default="preds/tuning")

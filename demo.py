@@ -255,15 +255,18 @@ DEMO_DATA = {
 # The tour
 # --------------------------------------------------------------------------
 def rule(title):
+    """Print a section heading framed by a horizontal line."""
     print("\n" + "─" * 4 + f" {title} " + "─" * max(0, 72 - len(title)))
 
 
 def bar(x, width=30):
+    """Return a text bar of the given width, filled in proportion to x (a value between 0 and 1)."""
     n = int(round(x * width))
     return "█" * n + "·" * (width - n)
 
 
 def show_pair(ex, title=None):
+    """Print one example pair: sentence, the two drugs, the gold label and each method's prediction."""
     if title:
         print(f"\n  {title}")
     print(f"    \"{ex['sentence']}\"")
@@ -272,6 +275,7 @@ def show_pair(ex, title=None):
 
 
 def tour(d):
+    """Print the whole guided tour (task, pipeline, examples, results, learning curve, hard cases, findings) from d."""
     print("=" * 78)
     print("  THREE LENSES ON DRUG-DRUG INTERACTION EXTRACTION: guided tour")
     print("  Classical ML (Pavani) · fine-tuned transformers (Charul) · LLMs (Tejas)")

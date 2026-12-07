@@ -12,16 +12,19 @@ SENT = ("Pharmacokinetic properties of abacavir were not altered by the addition
 
 
 def ent(text, start, end):
+    """Test entity with the given text and one continuous character span."""
     return {"text": text, "offsets": [[start, end]]}
 
 
 def inst(iid, doc, source, label="negative"):
+    """Test instance built on the shared example sentence (abacavir / lamivudine as targets)."""
     return {"instance_id": iid, "document_id": doc, "source": source, "label": label,
             "sentence": SENT, "sentence_placeholder": "DRUG1 x DRUG2",
             "e1": ent("abacavir", 30, 38), "e2": ent("lamivudine", 82, 92)}
 
 
 class TestMarkers(unittest.TestCase):
+    """Tests for entity marker insertion, spans and the placeholder input."""
     def test_offsets_match_text(self):
         self.assertEqual(SENT[30:38], "abacavir")
         self.assertEqual(SENT[82:92], "lamivudine")
@@ -55,6 +58,7 @@ class TestMarkers(unittest.TestCase):
 
 
 class TestSplits(unittest.TestCase):
+    """Tests for the document-level train/validation split and learning-curve subsets."""
     def setUp(self):
         self.data = [inst(f"d{d}.p{p}", f"d{d}", "DrugBank" if d < 40 else "MedLine")
                      for d in range(50) for p in range(3)]
@@ -94,6 +98,7 @@ class TestSplits(unittest.TestCase):
 
 
 class TestLengthGrouping(unittest.TestCase):
+    """Tests for length-grouped batching."""
     def setUp(self):
         self.lengths = [(i * 37) % 101 + 5 for i in range(1000)]
 
@@ -105,6 +110,7 @@ class TestLengthGrouping(unittest.TestCase):
 
     def test_less_padding_than_random(self):
         def padded(batches):
+            """Total padded token count of the batches (batch size times longest item, summed)."""
             return sum(len(b) * max(self.lengths[i] for i in b) for b in batches)
         grouped = length_grouped_batches(self.lengths, 16, seed=1)
         import random
@@ -119,6 +125,7 @@ class TestLengthGrouping(unittest.TestCase):
 
 
 class TestClassWeights(unittest.TestCase):
+    """Tests for the class weight schemes."""
     def test_schemes(self):
         labels = [0] * 80 + [1] * 10 + [2] * 5 + [3] * 4 + [4] * 1
         bal = class_weights(labels, "balanced")

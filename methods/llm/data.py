@@ -27,10 +27,12 @@ ALIASES = {"advice": "advise", "none": "negative", "false": "negative", "no_rela
 
 
 class DataFormatError(ValueError):
+    """Raised when an instance file has a layout or label this module does not understand."""
     pass
 
 
 def _first(rec: dict, keys) -> Optional[str]:
+    """Return the first key in keys that rec has with a non-empty value, or None."""
     for k in keys:
         if k in rec and rec[k] not in (None, ""):
             return k
@@ -54,6 +56,7 @@ def _parse_frags(value: Any) -> Optional[list[tuple[int, int]]]:
 
 
 def _entity_from_dict(d: dict) -> tuple[Optional[str], Optional[list[tuple[int, int]]]]:
+    """Get (text, offset pieces) of a drug stored as a nested dict; either may be None."""
     text = next((d[k] for k in ("text", "name", "mention", "surface") if isinstance(d.get(k), str)), None)
     frags = None
     for s_key, e_key in (("start", "end"), ("char_start", "char_end"), ("begin", "end")):
@@ -69,6 +72,7 @@ def _entity_from_dict(d: dict) -> tuple[Optional[str], Optional[list[tuple[int, 
 
 
 def _entity_flat(rec: dict, prefix: str) -> tuple[Optional[str], Optional[list[tuple[int, int]]]]:
+    """Get (text, offset pieces) of a drug stored as flat fields with the given prefix (e.g. e1_start)."""
     text = next((rec[f"{prefix}{s}"] for s in ("_text", "_name", "_mention", "")
                  if isinstance(rec.get(f"{prefix}{s}"), str)), None)
     frags = None
@@ -96,6 +100,7 @@ def _resolve(sentence: str, text: Optional[str], frags: Optional[list[tuple[int,
     n = len(sentence)
     if frags:
         def joined(fs):
+            """Return the sentence text covered by the pieces fs, joined with spaces."""
             return " ".join(sentence[s:e] for s, e in fs)
         exclusive = [(s, e) for s, e in frags]
         inclusive = [(s, e + 1) for s, e in frags]
@@ -116,6 +121,7 @@ def _resolve(sentence: str, text: Optional[str], frags: Optional[list[tuple[int,
 
 
 def _overlap(a: tuple[int, int], b: tuple[int, int]) -> bool:
+    """True if the half-open spans a and b overlap."""
     return a[0] < b[1] and b[0] < a[1]
 
 
@@ -127,6 +133,7 @@ def _choose_spans(f1: list[tuple[int, int]], f2: list[tuple[int, int]]) -> Optio
     blocking drugs"), try the first or last piece of a drug instead.
     """
     def options(fs):
+        """Candidate spans for one drug: its full cover, then its first and last pieces."""
         cover = (min(s for s, _ in fs), max(e for _, e in fs))
         out = [cover]
         for piece in (fs[0], fs[-1]):
@@ -202,6 +209,7 @@ def _spans(rec: dict) -> tuple[str, tuple[int, int], tuple[int, int], str, str]:
 
 
 def _label(rec: dict) -> str:
+    """Return the record's label in lowercase with aliases mapped; raise DataFormatError if missing or unknown."""
     key = _first(rec, LABEL_KEYS)
     if key is None:
         raise DataFormatError(f"No label field. Fields found: {sorted(rec.keys())}")
@@ -213,6 +221,7 @@ def _label(rec: dict) -> str:
 
 
 def to_pair(rec: dict) -> dict:
+    """Turn one instance record into a pair dict with the sentence, drug spans, names and marked text."""
     id_key = _first(rec, ID_KEYS)
     if id_key is None:
         raise DataFormatError(f"No instance ID field. Fields found: {sorted(rec.keys())}")
@@ -229,6 +238,7 @@ def to_pair(rec: dict) -> dict:
 
 
 def read_records(path: Path) -> list[dict]:
+    """Read all records from a .jsonl, .json, .csv or .tsv file as a list of dicts."""
     path = Path(path)
     if path.suffix == ".jsonl":
         with open(path, encoding="utf-8") as f:

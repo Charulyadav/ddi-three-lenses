@@ -28,11 +28,13 @@ PLACEHOLDERS = {"DRUG0", "DRUG1", "DRUG2"}
 
 
 def load_instances(split):
+    """Load data/processed/ddi_{split}_instances.jsonl as a list of dicts."""
     with open(os.path.join(DATA, f"ddi_{split}_instances.jsonl")) as f:
         return [json.loads(l) for l in f]
 
 
 def load_nlp():
+    """Load scispaCy en_core_sci_sm (without NER), keeping DRUG0/DRUG1/DRUG2 as single tokens."""
     nlp = spacy.load("en_core_sci_sm", disable=["ner"])
     # keep DRUG0/1/2 as single, unsplittable tokens
     for ph in PLACEHOLDERS:
@@ -43,6 +45,7 @@ def load_nlp():
 def dep_path(doc, i1, i2):
     """Shortest path between tokens i1 and i2 in the dependency tree."""
     def chain(i):  # i, head(i), head(head(i)), ... root
+        """Return token i followed by its heads up to the root."""
         out = [doc[i]]
         while out[-1].head.i != out[-1].i:
             out.append(out[-1].head)
@@ -56,6 +59,7 @@ def dep_path(doc, i1, i2):
     lca_k2 = idx2[up1[lca_k1].i]
 
     def word(t):
+        """Return the path word for a token: the placeholder name, otherwise its lowercased lemma."""
         return t.text.lower() if t.text in PLACEHOLDERS else t.lemma_.lower()
 
     path = [word(up1[0])]
@@ -84,6 +88,7 @@ def doc_to_row(doc):
 
 
 def process(split, nlp):
+    """Parse one split with scispaCy and write the rows to cache/{split}_parsed.jsonl."""
     rows = load_instances(split)
     texts = [r["sentence_placeholder"] for r in rows]
     out = []
@@ -106,6 +111,7 @@ def process(split, nlp):
 
 
 def load_parsed(split):
+    """Load the cached parsed rows of a split (written by this script)."""
     with open(os.path.join(CACHE, f"{split}_parsed.jsonl")) as f:
         return [json.loads(l) for l in f]
 

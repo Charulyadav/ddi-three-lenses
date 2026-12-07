@@ -15,6 +15,7 @@ LABELS = ["mechanism", "effect", "advise", "int", "negative"]
 
 
 def rebuild_data():
+    """Collect the demo examples and numbers from data/, preds/ and results/ and rewrite the DEMO_DATA block in demo.py."""
     import csv
     import re
     from decimal import Decimal, ROUND_HALF_UP
@@ -24,10 +25,12 @@ def rebuild_data():
     r3 = lambda x: float(Decimal(str(x)).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP))
 
     def read_csv(*a):
+        """Read a CSV file in the repository (path given as parts) into a list of row dicts."""
         with open(p(*a)) as fh:
             return list(csv.DictReader(fh))
 
     def preds(name):
+        """Return {instance_id: predicted label} from the predictions file preds/<name>."""
         return {r["instance_id"]: r["pred"] for r in read_csv("preds", name)}
 
     test = {}
@@ -41,6 +44,7 @@ def rebuild_data():
     C, T, L = runs
 
     def pair(iid, title=None):
+        """Build the demo record of test pair iid: sentence, drugs, gold label, the three predictions and an optional title."""
         r = test[iid]
         out = {"id": iid, "sentence": " ".join(r["sentence"].split()), "drug1": r["e1"]["text"],
                "drug2": r["e2"]["text"], "gold": r["label"], "preds": [x[iid] for x in runs]}

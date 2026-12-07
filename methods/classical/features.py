@@ -58,10 +58,12 @@ NEGATION = {"no", "not", "n't", "without", "neither", "nor", "none", "never",
 
 
 def _identity(x):
+    """Return the input unchanged (lets TfidfVectorizer take already tokenized lists)."""
     return x
 
 
 def _tfidf(ngram_range, min_df=2, max_features=None):
+    """Return a TF-IDF vectorizer for already tokenized lists with the given n-gram range."""
     # inputs are already tokenized lists -> identity analyzer pieces
     return TfidfVectorizer(tokenizer=_identity, preprocessor=_identity, lowercase=False,
                            token_pattern=None, ngram_range=ngram_range, min_df=min_df,
@@ -69,18 +71,22 @@ def _tfidf(ngram_range, min_df=2, max_features=None):
 
 
 def _sent_tokens(r):
+    """Return the tokens of the whole placeholder sentence."""
     return r["tokens"]
 
 
 def _between_tokens(r):
+    """Return the lemmas between the two drugs, or ['<adjacent>'] if there are none."""
     return r["between"] or ["<adjacent>"]
 
 
 def _path_tokens(r):
+    """Return the dependency-path tokens, or ['<nopath>'] if no path was found."""
     return r["dep_path"] or ["<nopath>"]
 
 
 def _trigger_neg_row(r):
+    """Trigger-word counts per DDI type (sentence, between, on path) and negation-cue features for one row."""
     lem, btw = r["lemmas"], set(r["between"])
     lem_set = set(lem)
     feats = []
@@ -102,6 +108,7 @@ TRIGGER_NEG_NAMES = (
 
 
 def _dist_count_row(r):
+    """Distance, sentence length, other-drug counts, drug order, path length and distance buckets for one row."""
     lo, hi = sorted((r["i1"], r["i2"]))
     dist = hi - lo
     n_other = r["tokens"].count("drug0")
@@ -131,6 +138,7 @@ DIST_COUNT_NAMES = [
 
 
 class FeatureBuilder:
+    """Builds the sparse feature matrix from the chosen feature groups; vocabularies are fit on training rows only."""
     def __init__(self, groups=None, min_df=2):
         self.groups = list(groups or ALL_GROUPS)
         unknown = set(self.groups) - set(ALL_GROUPS)
@@ -139,6 +147,7 @@ class FeatureBuilder:
         self.vecs = {}
 
     def _text_groups(self):
+        """Map each TF-IDF feature group to its token function and n-gram range."""
         return {
             "sent_tfidf": (_sent_tokens, (1, 2)),
             "between_tfidf": (_between_tokens, (1, 2)),
@@ -146,12 +155,14 @@ class FeatureBuilder:
         }
 
     def fit(self, rows):
+        """Fit the TF-IDF vocabularies of the chosen text groups on rows; return self."""
         for g, (fn, ngr) in self._text_groups().items():
             if g in self.groups:
                 self.vecs[g] = _tfidf(ngr, self.min_df).fit([fn(r) for r in rows])
         return self
 
     def transform(self, rows):
+        """Turn rows into a sparse matrix with one column block per chosen feature group."""
         blocks = []
         for g in self.groups:
             if g in self.vecs:
@@ -165,9 +176,11 @@ class FeatureBuilder:
         return sp.hstack(blocks, format="csr")
 
     def fit_transform(self, rows):
+        """Fit on rows, then transform them."""
         return self.fit(rows).transform(rows)
 
     def feature_names(self):
+        """Return the 'group::feature' name of every column, in matrix order."""
         names = []
         for g in self.groups:
             if g in self.vecs:
@@ -179,5 +192,6 @@ class FeatureBuilder:
         return names
 
     def group_sizes(self):
+        """Return the number of columns of each chosen feature group."""
         return {g: sum(1 for n in self.feature_names() if n.startswith(g + "::"))
                 for g in self.groups}

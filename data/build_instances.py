@@ -90,6 +90,7 @@ def make_placeholder(text, entities, e1_id, e2_id):
 
 
 def build_split(split):
+    """Read every DrugBank and MedLine XML file of a split and return one instance dict per drug pair."""
     rows = []
     for source in ["DrugBank", "MedLine"]:
         for path in sorted(glob.glob(os.path.join(SPLIT_DIRS[split], source, "*.xml"))):
@@ -129,6 +130,7 @@ def build_split(split):
 
 
 def main():
+    """Write the train and test instance files and class_counts.json, and cross-check positives against BigBio."""
     counts = {}
     for split in ["train", "test"]:
         rows = build_split(split)

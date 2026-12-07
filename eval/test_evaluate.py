@@ -28,11 +28,13 @@ PRED = ["mechanism", "effect", "negative", "advise", "mechanism", "effect", "neg
 
 
 def pred_rows(pred, gold=GOLD, method="llm", run_id="test-run", ids=IDS):
+    """Build predictions-file rows (dicts in the team format) from the given labels and IDs."""
     return [{"instance_id": i, "gold": g, "pred": p, "method": method, "run_id": run_id}
             for i, g, p in zip(ids, gold, pred)]
 
 
 def write_preds(folder: Path, rows: list, name: str | None = None) -> Path:
+    """Write rows to a predictions CSV in folder (default name <method>_<run_id>.csv) and return its path."""
     if name is None:
         name = f"{rows[0]['method']}_{rows[0]['run_id']}.csv"
     path = folder / name
@@ -41,12 +43,14 @@ def write_preds(folder: Path, rows: list, name: str | None = None) -> Path:
 
 
 def quiet(fn, *args):
+    """Call fn(*args) with stdout and stderr captured; return (result, stdout text, stderr text)."""
     with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()) as err:
         code = fn(*args)
     return code, out.getvalue(), err.getvalue()
 
 
 class TestMetrics(unittest.TestCase):
+    """Tests for the metric functions: micro, per-label, macro and detection scores and the confusion matrix."""
     def test_worked_example(self):
         m = ev.micro_scores(GOLD, PRED)
         self.assertEqual((m["tp"], m["fp"], m["fn"]), (4, 3, 2))
@@ -109,6 +113,7 @@ class TestMetrics(unittest.TestCase):
 
 
 class TestFormatRules(unittest.TestCase):
+    """Tests that load_predictions enforces the team predictions-file format."""
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
@@ -117,6 +122,7 @@ class TestFormatRules(unittest.TestCase):
         self.tmp.cleanup()
 
     def load(self, rows, name=None):
+        """Write rows to a predictions file in the temp folder and load it with load_predictions."""
         return ev.load_predictions([write_preds(self.dir, rows, name)])
 
     def test_valid_file_loads_without_warnings(self):
@@ -171,6 +177,7 @@ class TestFormatRules(unittest.TestCase):
 
 
 class TestGoldFromInstanceFile(unittest.TestCase):
+    """Tests for reading gold labels from the instance file and checking coverage."""
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
@@ -227,6 +234,7 @@ class TestGoldFromInstanceFile(unittest.TestCase):
 
 
 class TestSeeds(unittest.TestCase):
+    """Tests for scoring runs and averaging runs that differ only by seed."""
     def test_only_seed_runs_are_averaged(self):
         by_run = pd.DataFrame([
             {"method": "transformer", "run_id": "bioclinical-modernbert_seed1", "micro_f1": 0.80},
@@ -254,6 +262,7 @@ class TestSeeds(unittest.TestCase):
 
 
 class TestCommandLine(unittest.TestCase):
+    """Tests for the command-line interface: example files, exit codes and running as a script."""
     def test_examples_run_and_save_outputs(self):
         with tempfile.TemporaryDirectory() as out:
             code, text, err = quiet(ev.main, [str(EXAMPLES / "preds"), "--instances", str(EXAMPLES / "instances_example.csv"),

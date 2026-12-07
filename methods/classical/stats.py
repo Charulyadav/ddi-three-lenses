@@ -32,6 +32,7 @@ def _counts_per_item(gold, pred):
 
 
 def _f1_from_weights(counts, w):
+    """Micro F1 from per-item counts weighted by w (one weight vector, or one row per resample)."""
     tp, fp, fn = (w @ counts).T if w.ndim == 2 else w @ counts
     denom = 2 * tp + fp + fn
     return np.where(denom > 0, 2 * tp / np.maximum(denom, 1), 0.0)
@@ -57,6 +58,7 @@ def resample_weights(n_items, groups=None, n_boot=2000, seed=0):
 
 
 def bootstrap_ci(gold, pred, W, alpha=0.05):
+    """Return (micro F1, CI low, CI high) for pred, using the resample weights W."""
     counts = _counts_per_item(gold, pred)
     point = float(_f1_from_weights(counts, np.ones(len(gold))))
     boots = _f1_from_weights(counts, W)
@@ -65,6 +67,7 @@ def bootstrap_ci(gold, pred, W, alpha=0.05):
 
 
 def paired_test(gold, pred_a, pred_b, W):
+    """Paired bootstrap test of system A vs B: return (F1 difference, CI low, CI high, two-sided p-value)."""
     ca, cb = _counts_per_item(gold, pred_a), _counts_per_item(gold, pred_b)
     ones = np.ones(len(gold))
     delta = float(_f1_from_weights(ca, ones) - _f1_from_weights(cb, ones))

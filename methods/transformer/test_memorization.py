@@ -11,11 +11,13 @@ from memorization import (coverage, coverage_buckets, interaction_pairs, make_sw
 
 
 def ent(sentence, text, start=None, typ="drug"):
+    """Test entity for text found in the sentence (or at the given start offset)."""
     start = sentence.index(text) if start is None else start
     return {"text": text, "type": typ, "offsets": [[start, start + len(text)]]}
 
 
 def inst(iid, sentence, a, b, label="effect", a_start=None, b_start=None, types=("drug", "drug")):
+    """Test instance with targets a and b in the sentence."""
     return {"instance_id": iid, "document_id": "d", "source": "DrugBank", "label": label,
             "sentence": sentence, "sentence_placeholder": "DRUG1 x DRUG2",
             "e1": ent(sentence, a, a_start, types[0]), "e2": ent(sentence, b, b_start, types[1])}
@@ -29,6 +31,7 @@ VOCAB = name_vocab(TRAIN)
 
 
 class TestSwap(unittest.TestCase):
+    """Tests for building the name-swapped test set."""
     def test_offsets_point_at_new_names(self):
         s = "Lithium levels rise when lithium is given with thiazides."
         x = inst("x", s, "Lithium", "thiazides", types=("drug", "group"))
@@ -88,6 +91,7 @@ class TestSwap(unittest.TestCase):
 
 
 class TestCoverage(unittest.TestCase):
+    """Tests for drug coverage, coverage buckets and training pair labels."""
     def test_buckets(self):
         test = [inst("a", "Warfarin and aspirin.", "Warfarin", "aspirin"),
                 inst("b", "Warfarin and lithium.", "Warfarin", "lithium"),
@@ -122,6 +126,7 @@ class TestCoverage(unittest.TestCase):
 
 
 class TestRunId(unittest.TestCase):
+    """Tests for the run ID format (make_run_id)."""
     def test_formats(self):
         self.assertEqual(make_run_id("bert", "markers", 1), "bert_markers_seed1")
         self.assertEqual(make_run_id("bioclinical-modernbert", "markers", 2, lc_pct=25, lc_seed=2),
@@ -133,6 +138,7 @@ class TestRunId(unittest.TestCase):
 
 
 class TestMatchedStepEpochs(unittest.TestCase):
+    """Tests for the matched-step epoch budget of learning-curve runs."""
     def test_same_steps_as_full_run(self):
         self.assertEqual([matched_step_epochs(p) for p in (10, 25, 50, 100)], [50, 20, 10, 5])
         self.assertEqual(matched_step_epochs(50, full_epochs=4), 8)

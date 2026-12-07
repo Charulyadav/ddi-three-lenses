@@ -8,6 +8,7 @@ from analyze_llm import kappa, lenient_label, who_is_right  # noqa: E402
 
 
 class TestKappa(unittest.TestCase):
+    """Tests for kappa(): raw agreement and Cohen's kappa."""
     def test_identical_predictions(self):
         a = ["effect", "negative", "advise", "negative"]
         self.assertEqual(kappa(a, a), (1.0, 1.0))
@@ -24,6 +25,7 @@ class TestKappa(unittest.TestCase):
 
 
 class TestWhoIsRight(unittest.TestCase):
+    """Tests for who_is_right(): counts of pairs each run gets right."""
     def test_counts(self):
         gold = ["effect", "negative", "int", "advise"]
         a = ["effect", "negative", "negative", "effect"]   # right on 0, 1
@@ -35,6 +37,7 @@ class TestWhoIsRight(unittest.TestCase):
 
 
 class TestLenientLabel(unittest.TestCase):
+    """Tests for lenient_label(): mapping near-miss labels in invalid answers."""
     def test_near_miss_is_mapped(self):
         self.assertEqual(lenient_label('{"label": "advice"}', "negative", False), "advise")
         self.assertEqual(lenient_label('```json\n{"label": " Advice "}\n```', "negative", False), "advise")

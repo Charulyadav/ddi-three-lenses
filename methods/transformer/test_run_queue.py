@@ -12,10 +12,12 @@ PY = sys.executable
 
 
 def job(name, code):
+    """Queue job that runs a Python code string in a subprocess."""
     return (name, [PY, "-c", code])
 
 
 class TestRunQueue(unittest.TestCase):
+    """Tests for run_parallel: return codes, log files and GPU assignment."""
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
 

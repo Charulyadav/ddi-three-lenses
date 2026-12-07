@@ -74,6 +74,7 @@ class EvaluationError(ValueError):
 # metrics (plain numpy, fast enough for bootstrapping)
 # --------------------------------------------------------------------------
 def _safe_div(a: float, b: float) -> float:
+    """Return a / b as a float, or 0.0 when b is zero."""
     return float(a) / float(b) if b else 0.0
 
 
@@ -160,6 +161,7 @@ def confusion(gold: Sequence[str], pred: Sequence[str]) -> pd.DataFrame:
 # reading files
 # --------------------------------------------------------------------------
 def read_table(path: Path) -> pd.DataFrame:
+    """Read a .csv, .tsv, .jsonl, .json or .parquet file into a DataFrame."""
     suffix = path.suffix.lower()
     if suffix == ".csv":
         return pd.read_csv(path, dtype=str, keep_default_na=False, na_values=[""])
@@ -192,6 +194,7 @@ def _check_labels_exact(values: pd.Series, where: str) -> None:
 
 
 def _normalise_reference_labels(values: pd.Series, where: str) -> pd.Series:
+    """Lowercase and map label aliases in the instance file; raise on empty or unknown labels."""
     if values.isna().any():
         raise EvaluationError(f"{where}: {int(values.isna().sum())} empty label(s).")
     out = values.astype(str).str.strip().str.lower().replace(REFERENCE_ALIASES)
@@ -262,6 +265,7 @@ def load_predictions(paths: Iterable[str]) -> tuple[pd.DataFrame, list[str]]:
 # the instance file (source of the gold labels)
 # --------------------------------------------------------------------------
 def _detect(columns: Sequence[str], candidates: Sequence[str]) -> str | None:
+    """Return the first candidate column name present in columns, or None."""
     for c in candidates:
         if c in columns:
             return c
@@ -388,6 +392,7 @@ SHORT = {"mechanism": "mech", "effect": "eff", "advise": "adv", "int": "int", "n
 
 
 def print_report(by_run: pd.DataFrame, details: dict, seeds: pd.DataFrame, show_matrix: bool = True) -> None:
+    """Print each run's scores, per-label results and confusion matrix, then the seed averages."""
     for _, r in by_run.iterrows():
         key = (r["method"], r["run_id"])
         print("=" * 66)
@@ -417,6 +422,10 @@ def print_report(by_run: pd.DataFrame, details: dict, seeds: pd.DataFrame, show_
 
 
 def save_outputs(out_dir: Path, by_run: pd.DataFrame, details: dict, seeds: pd.DataFrame, plots: bool) -> None:
+    """Save the per-run results, seed summary, confusion matrices and per-label scores to out_dir.
+
+    With plots=True, also saves a confusion-matrix PNG per run.
+    """
     out_dir.mkdir(parents=True, exist_ok=True)
     by_run.to_csv(out_dir / "results_by_run.csv", index=False, float_format="%.4f")
     with open(out_dir / "results_by_run.json", "w") as f:
@@ -432,6 +441,7 @@ def save_outputs(out_dir: Path, by_run: pd.DataFrame, details: dict, seeds: pd.D
 
 
 def _plot_confusion(cm: pd.DataFrame, path: Path, title: str) -> None:
+    """Draw the confusion matrix as a heatmap with counts and save it as a PNG."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -458,6 +468,7 @@ def _plot_confusion(cm: pd.DataFrame, path: Path, title: str) -> None:
 # command line
 # --------------------------------------------------------------------------
 def main(argv: Sequence[str] | None = None) -> int:
+    """Command-line entry point: load, check and score predictions files. Returns the exit code."""
     ap = argparse.ArgumentParser(description="Score DDI predictions files with the shared team metrics.")
     ap.add_argument("predictions", nargs="*", default=[DEFAULT_PREDS],
                     help="predictions files or folders (default: preds/)")

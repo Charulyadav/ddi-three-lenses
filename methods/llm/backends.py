@@ -28,6 +28,10 @@ class BackendError(RuntimeError):
 
 
 def _post_json(url: str, payload: dict, headers: dict, retries: int = 6, timeout: int = 120) -> dict:
+    """POST payload as JSON to url and return the parsed JSON response.
+
+    Retries rate-limit, server and network errors with exponential backoff; raises BackendError otherwise.
+    """
     data = json.dumps(payload).encode("utf-8")
     for attempt in range(retries + 1):
         req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json", **headers})
@@ -60,6 +64,7 @@ class DummyBackend:
         self.model = model or "keyword-rules"
 
     def generate(self, messages: list[dict]) -> str:
+        """Return a JSON label chosen by keyword rules on the last message (sometimes a deliberately invalid answer)."""
         text = messages[-1]["content"]
         if zlib.crc32(text.encode()) % 40 == 0:
             return "I think this is a mechanism interaction."   # sometimes invalid, to test that path
@@ -80,6 +85,7 @@ class DummyBackend:
 
 
 class GeminiBackend:
+    """Google Gemini API backend; the key comes from GEMINI_API_KEY or GOOGLE_API_KEY."""
     name = "gemini"
     URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
@@ -94,6 +100,7 @@ class GeminiBackend:
         self.temperature = temperature
 
     def generate(self, messages: list[dict]) -> str:
+        """Send the chat to Gemini and return the text of the first candidate ('' if none)."""
         system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
         contents = [{"role": "model" if m["role"] == "assistant" else "user", "parts": [{"text": m["content"]}]}
                     for m in messages if m["role"] != "system"]
@@ -116,6 +123,7 @@ class GeminiBackend:
 
 
 class OpenAIBackend:
+    """OpenAI chat-completions backend (or any OpenAI-compatible server); key from OPENAI_API_KEY."""
     name = "openai"
 
     def __init__(self, model: str, api_base: str | None = None, temperature: float = 0.0, **_):
@@ -129,6 +137,7 @@ class OpenAIBackend:
         self.temperature = temperature
 
     def generate(self, messages: list[dict]) -> str:
+        """Send the chat to the chat-completions endpoint and return the first choice's content ('' if none)."""
         payload = {"model": self.model, "messages": messages, "temperature": self.temperature,
                    "response_format": {"type": "json_object"}}
         headers = {"Authorization": f"Bearer {self.key}"} if self.key else {}
@@ -168,12 +177,14 @@ class HFBackend:
         self.lm.to(self.device).eval()
 
     def _ids(self, messages):
+        """Apply the tokenizer's chat template to messages and return the input ID tensor."""
         out = self.tok.apply_chat_template(messages, add_generation_prompt=True, return_tensors="pt")
         if hasattr(out, "keys"):
             out = out["input_ids"]
         return out
 
     def generate(self, messages: list[dict]) -> str:
+        """Generate an answer greedily with the local model and return only the new text."""
         try:
             ids = self._ids(messages)
         except Exception:
@@ -193,6 +204,7 @@ BACKENDS = {"dummy": DummyBackend, "gemini": GeminiBackend, "openai": OpenAIBack
 
 
 def make_backend(name: str, model: str | None = None, **kwargs):
+    """Create the backend called name with the given model and options; raise BackendError if unknown."""
     if name not in BACKENDS:
         raise BackendError(f"unknown backend '{name}', choose from {sorted(BACKENDS)}")
     return BACKENDS[name](model=model, **kwargs)

@@ -92,6 +92,10 @@ def check_run(run_id: str, gold: dict, pred_rows: list, log_rows: list, train: d
 
 
 def main(argv=None) -> int:
+    """Command-line entry point: check each run, print a report and save check_<run_id>.json.
+
+    Returns 0 if every run passes, 1 otherwise.
+    """
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("runs", nargs="+", help="run ids, e.g. fewshot-qwen1.5b (reads preds/llm_<run_id>.csv)")
     ap.add_argument("--instances", default=str(REPO / "data" / "processed" / "ddi_test_instances.jsonl"))

@@ -27,6 +27,7 @@ RUNS = {
 
 
 def setup(root: Path, master_rows: list[dict]):
+    """Write the example predictions files, instance file and master table under root; return their paths."""
     preds = root / "preds"
     preds.mkdir()
     for (method, run), p in RUNS.items():
@@ -40,6 +41,7 @@ def setup(root: Path, master_rows: list[dict]):
 
 
 def run(root, master_rows):
+    """Run check_master.main on the example files and return (exit code, check table, printed text)."""
     preds, inst, master = setup(root, master_rows)
     out = root / "check.csv"
     buf = io.StringIO()
@@ -62,6 +64,7 @@ GOOD = [
 
 
 class TestCheckMaster(unittest.TestCase):
+    """End-to-end tests for check_master.py: matching rows, reported problems and seed counts."""
     def test_all_rows_match(self):
         with tempfile.TemporaryDirectory() as d:
             code, res, text = run(Path(d), GOOD)

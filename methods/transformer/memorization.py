@@ -17,6 +17,7 @@ TARGETS = ("e1", "e2")
 
 
 def is_simple(entity):
+    """True if the entity is one continuous span (a single offset pair)."""
     return len(entity["offsets"]) == 1
 
 
@@ -88,6 +89,7 @@ def _pick(vocab, typ, banned, originals, rng):
     """Random name of the given type that is not banned and does not contain an original
     target name (e.g. warfarin must not become "S- warfarin")."""
     def ok(n):
+        """True if the name is not banned and contains none of the original target names."""
         return n not in banned and not any(o in n for o in originals)
     pool = sorted(n for n in vocab.get(typ, {}) if ok(n))
     if not pool:  # rare type with no usable names: fall back to any type

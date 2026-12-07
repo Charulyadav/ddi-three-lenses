@@ -64,6 +64,7 @@ COLUMNS = ["instance_id", "gold", "pred", "method", "run_id"]
 
 
 def parse_args(argv=None):
+    """Parse the command-line options for fine-tuning and evaluation."""
     ap = argparse.ArgumentParser(description="LoRA fine-tuning (and batched zero/few-shot evaluation) for DDI pairs.")
     ap.add_argument("--model", required=True, help="Hugging Face model ID, e.g. Qwen/Qwen2.5-1.5B-Instruct")
     ap.add_argument("--run-id", required=True, help="short lowercase name, e.g. ft-qwen1.5b_seed1")
@@ -113,6 +114,7 @@ def load_team_eval():
 
 
 def rel(p: Path) -> str:
+    """Return p relative to the repository root, or unchanged if it is outside the repo."""
     try:
         return str(Path(p).resolve().relative_to(REPO))
     except ValueError:
@@ -120,6 +122,10 @@ def rel(p: Path) -> str:
 
 
 def main(argv=None) -> int:
+    """Run one fine-tuning or evaluation-only run end to end: load data and model, train, predict, save.
+
+    Returns the exit code.
+    """
     args = parse_args(argv)
     if not RUN_ID.match(args.run_id):
         print("Error: --run-id must be lowercase letters, digits, '.', '_' or '-'", file=sys.stderr)
@@ -196,6 +202,7 @@ def main(argv=None) -> int:
     n_total = sum(p.numel() for p in model.parameters())
 
     def autocast():
+        """Return a mixed-precision autocast context on CUDA, or a disabled one otherwise."""
         if use_amp:
             return torch.autocast(device_type="cuda", dtype=amp_dtype)
         return torch.autocast(device_type="cpu", enabled=False)
@@ -208,6 +215,10 @@ def main(argv=None) -> int:
     # ---------------- batched generation ----------------
     @torch.no_grad()
     def predict(pairs, few_examples, checkpoint=None):
+        """Generate and parse answers for pairs in batches, resuming from and saving to checkpoint if given.
+
+        Returns ({instance_id: (raw, label, error, skipped)}, seconds spent).
+        """
         model.eval()
         model.config.use_cache = True
         tok.padding_side = "left"
@@ -297,6 +308,7 @@ def main(argv=None) -> int:
         return out, prior_time + (time.time() - t0)
 
     def score(pairs, out):
+        """Micro P/R/F1 of the answers in out (invalid counts as negative), plus the share of valid answers."""
         gold = [p["label"] for p in pairs]
         pred = [out[p["instance_id"]][1] or "negative" for p in pairs]
         m = team_eval.micro_scores(gold, pred)
@@ -347,6 +359,7 @@ def main(argv=None) -> int:
         usable_train = [p for p in train if cache.get(p["instance_id"]) is not None]
 
         def epoch_items(epoch):
+            """Return the encoded training examples for one epoch (fresh negatives, capped by --max-train)."""
             sample = epoch_sample(usable_train, args.neg_ratio, seed=args.seed * 1000 + epoch)
             if args.max_train:
                 sample = sample[: args.max_train]

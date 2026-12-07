@@ -20,6 +20,7 @@ OUT_DIR = os.path.join(ROOT, "preds")
 
 
 def main():
+    """Build features, fit a default Logistic Regression and write one checked predictions file."""
     train, test = load_parsed("train"), load_parsed("test")
     t0 = time.time()
     fb = FeatureBuilder()

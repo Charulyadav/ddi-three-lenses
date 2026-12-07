@@ -53,6 +53,7 @@ def mark_pair(sentence: str, e1: tuple[int, int], e2: tuple[int, int]) -> str:
 
 
 def answer_json(label: str) -> str:
+    """Return the expected answer for label as a JSON string, e.g. {"label": "effect"}."""
     return '{"label": "%s"}' % label
 
 

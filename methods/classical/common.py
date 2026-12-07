@@ -20,6 +20,7 @@ SEED = 42
 
 
 def encode(rows):
+    """Turn the rows' label strings into integer class indices (positions in LABELS)."""
     return np.array([LABELS.index(r["label"]) for r in rows])
 
 
@@ -55,6 +56,7 @@ def resample(X, y, strategy, seed=SEED):
 
 
 def make_model(name, params):
+    """Create an unfitted classifier ('logreg', 'linsvm' or 'xgboost') with the given hyperparameters."""
     if name == "logreg":
         return LogisticRegression(C=params["C"], max_iter=3000, random_state=SEED)
     if name == "linsvm":
@@ -68,6 +70,7 @@ def make_model(name, params):
 
 
 def fit(model, X, y, w):
+    """Fit the model, passing sample weights only when w is given."""
     if w is None:
         return model.fit(X, y)
     return model.fit(X, y, sample_weight=w)

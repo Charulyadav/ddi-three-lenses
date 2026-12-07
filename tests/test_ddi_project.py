@@ -70,6 +70,7 @@ CLASHING_NAMES = ("data",)
 
 
 def _module_dir(module):
+    """Return the folder a module was loaded from, or None if it has no file."""
     f = getattr(module, "__file__", None)
     return Path(f).resolve().parent if f else None
 
@@ -184,11 +185,13 @@ CL_LABELS = ["mechanism", "effect", "advise", "int", "negative"]
 
 
 def cl_load_jsonl(path):
+    """Read a JSONL file into a list of dicts."""
     with open(path) as f:
         return [json.loads(line) for line in f]
 
 
 def cl_ent(eid, offsets, text="x"):
+    """Build a minimal entity dict with the given id and offsets."""
     return {"id": eid, "text": text, "type": "drug", "offsets": offsets}
 
 
@@ -202,6 +205,7 @@ def cl_row(tokens, i1, i2, dep_path=(), lemmas=None):
 
 # --------------------------------------------------------------------------
 class TestClassicalOffsetsAndPlaceholders(unittest.TestCase):
+    """Checks character offsets and DRUG1/DRUG2/DRUG0 placeholder replacement in build_instances.py."""
     def test_offsets_become_end_exclusive(self):
         self.assertEqual(bi.parse_offsets("45-52"), [[45, 53]])
 
@@ -239,6 +243,7 @@ class TestClassicalOffsetsAndPlaceholders(unittest.TestCase):
 
 # --------------------------------------------------------------------------
 class TestClassicalInstanceFiles(unittest.TestCase):
+    """Checks the committed shared instance files: sizes, class counts, labels, IDs and offsets."""
     @classmethod
     def setUpClass(cls):
         cls.rows = {s: cl_load_jsonl(os.path.join(CL_PROCESSED, f"ddi_{s}_instances.jsonl"))
@@ -292,6 +297,7 @@ class TestClassicalInstanceFiles(unittest.TestCase):
 
 # --------------------------------------------------------------------------
 class TestClassicalLearningCurveSplits(unittest.TestCase):
+    """Checks that the shared 10/25/50% subsets are nested, stratified and reproducible."""
     @classmethod
     def setUpClass(cls):
         cls.train = {r["instance_id"]: r["label"]
@@ -299,6 +305,7 @@ class TestClassicalLearningCurveSplits(unittest.TestCase):
         cls.splits_dir = os.path.join(REPO, "data", "splits")
 
     def ids(self, pct, seed, folder=None):
+        """Return the instance IDs in the learning-curve subset file for pct and seed."""
         with open(os.path.join(folder or self.splits_dir, f"lc_{pct}_seed{seed}.txt")) as f:
             return set(f.read().split())
 
@@ -335,6 +342,7 @@ class TestClassicalLearningCurveSplits(unittest.TestCase):
 
 # --------------------------------------------------------------------------
 class TestClassicalFeatures(unittest.TestCase):
+    """Checks the feature groups, their column names and that vocabularies come from training data only."""
     def test_trigger_and_negation_counts(self):
         r = cl_row(["drug1", "increase", "level", "of", "drug2", "not"], 0, 4,
                 dep_path=["drug1", "<nsubj", "increase", ">dobj", "drug2"])
@@ -358,6 +366,7 @@ class TestClassicalFeatures(unittest.TestCase):
         self.assertEqual([feats[k] for k in buckets], [0, 1, 0, 0, 0, 0])  # 3 tokens between
 
     def corpus(self):
+        """Return four small parsed rows used as a toy training corpus."""
         return [cl_row(["drug1", "increases", "drug2", "levels"], 0, 2, ["drug1", "<nsubj", "increase", ">dobj", "drug2"]),
                 cl_row(["drug1", "increases", "the", "drug2"], 0, 3, ["drug1", "<nsubj", "increase", ">dobj", "drug2"]),
                 cl_row(["avoid", "drug1", "with", "drug2"], 1, 3, ["drug1", ">nmod", "drug2"]),
@@ -396,6 +405,7 @@ class TestClassicalFeatures(unittest.TestCase):
 
 # --------------------------------------------------------------------------
 class TestClassicalDependencyPath(unittest.TestCase):
+    """Checks shortest dependency path extraction with scispaCy (skipped if the model is missing)."""
     @classmethod
     def setUpClass(cls):
         try:
@@ -425,6 +435,7 @@ class TestClassicalDependencyPath(unittest.TestCase):
 
 # --------------------------------------------------------------------------
 class TestClassicalResampling(unittest.TestCase):
+    """Checks class weighting, negative downsampling and the CV tuning metric."""
     def setUp(self):
         self.y = np.array([0] * 10 + [1] * 10 + [4] * 80)   # 20 positives, 80 negatives
         self.X = np.arange(len(self.y)).reshape(-1, 1)
@@ -460,6 +471,7 @@ class TestClassicalResampling(unittest.TestCase):
 
 # --------------------------------------------------------------------------
 class TestClassicalStats(unittest.TestCase):
+    """Checks that bootstrap CIs and paired tests agree with the shared metric in eval/evaluate.py."""
     def setUp(self):
         rng = np.random.RandomState(1)
         self.gold = list(rng.choice(CL_LABELS, 400, p=[.1, .1, .1, .05, .65]))
@@ -510,12 +522,14 @@ class TestClassicalStats(unittest.TestCase):
 
 # --------------------------------------------------------------------------
 class TestClassicalComparison(unittest.TestCase):
+    """Checks the Day 6 helpers: seed groups, median seed, kappa and test subsets."""
     @classmethod
     def setUpClass(cls):
         day6_compare = _import_classical("day6_compare")
         cls.d6 = day6_compare
 
     def write_pred(self, folder, method, run_id):
+        """Write a header-only predictions file for method and run_id into folder."""
         with open(os.path.join(folder, f"{method}_{run_id}.csv"), "w", newline="") as f:
             csv.writer(f).writerow(["instance_id", "gold", "pred", "method", "run_id"])
 
@@ -590,11 +604,13 @@ EV_PRED = ["mechanism", "effect", "negative", "advise", "mechanism", "effect", "
 
 
 def ev_pred_rows(pred, gold=EV_GOLD, method="llm", run_id="test-run", ids=EV_IDS):
+    """Build prediction rows in the shared format (defaults: the worked example)."""
     return [{"instance_id": i, "gold": g, "pred": p, "method": method, "run_id": run_id}
             for i, g, p in zip(ids, gold, pred)]
 
 
 def ev_write_preds(folder: Path, rows: list, name: str | None = None) -> Path:
+    """Write prediction rows to a CSV in folder (default name <method>_<run_id>.csv) and return its path."""
     if name is None:
         name = f"{rows[0]['method']}_{rows[0]['run_id']}.csv"
     path = folder / name
@@ -603,12 +619,14 @@ def ev_write_preds(folder: Path, rows: list, name: str | None = None) -> Path:
 
 
 def ev_quiet(fn, *args):
+    """Call fn(*args) with stdout and stderr captured; return (exit code, stdout, stderr)."""
     with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()) as err:
         code = fn(*args)
     return code, out.getvalue(), err.getvalue()
 
 
 class TestEvalMetrics(unittest.TestCase):
+    """Checks the micro, macro and detection scores and the confusion matrix of evaluate.py."""
     def test_worked_example(self):
         m = ev.micro_scores(EV_GOLD, EV_PRED)
         self.assertEqual((m["tp"], m["fp"], m["fn"]), (4, 3, 2))
@@ -671,6 +689,7 @@ class TestEvalMetrics(unittest.TestCase):
 
 
 class TestEvalFormatRules(unittest.TestCase):
+    """Checks the prediction-file format rules: labels, method, run_id, columns, duplicates, file name."""
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
@@ -679,6 +698,7 @@ class TestEvalFormatRules(unittest.TestCase):
         self.tmp.cleanup()
 
     def load(self, rows, name=None):
+        """Write rows to a predictions file in the temp folder and load it with load_predictions."""
         return ev.load_predictions([ev_write_preds(self.dir, rows, name)])
 
     def test_valid_file_loads_without_warnings(self):
@@ -733,6 +753,7 @@ class TestEvalFormatRules(unittest.TestCase):
 
 
 class TestEvalGoldFromInstanceFile(unittest.TestCase):
+    """Checks that scoring uses gold labels from the instance file and stops on missing or unknown pairs."""
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
@@ -789,6 +810,7 @@ class TestEvalGoldFromInstanceFile(unittest.TestCase):
 
 
 class TestEvalSeeds(unittest.TestCase):
+    """Checks that seed runs are grouped and averaged (mean and std) by summarise_seeds."""
     def test_only_seed_runs_are_averaged(self):
         by_run = pd.DataFrame([
             {"method": "transformer", "run_id": "bioclinical-modernbert_seed1", "micro_f1": 0.80},
@@ -816,6 +838,7 @@ class TestEvalSeeds(unittest.TestCase):
 
 
 class TestEvalCommandLine(unittest.TestCase):
+    """Checks the evaluate.py command line: outputs on the examples and its exit codes."""
     def test_examples_run_and_save_outputs(self):
         with tempfile.TemporaryDirectory() as out:
             code, text, err = ev_quiet(ev.main, [str(EV_EXAMPLES / "preds"), "--instances", str(EV_EXAMPLES / "instances_example.csv"),
@@ -870,6 +893,7 @@ CM_RUNS = {
 
 
 def cm_setup(root: Path, master_rows: list[dict]):
+    """Write example predictions, an instance file and a master table under root; return their paths."""
     preds = root / "preds"
     preds.mkdir()
     for (method, cm_run), p in CM_RUNS.items():
@@ -883,6 +907,7 @@ def cm_setup(root: Path, master_rows: list[dict]):
 
 
 def cm_run(root, master_rows):
+    """Run check_master on the example files; return (exit code, check table, printed output)."""
     preds, inst, master = cm_setup(root, master_rows)
     out = root / "check.csv"
     buf = io.StringIO()
@@ -905,6 +930,7 @@ CM_GOOD = [
 
 
 class TestEvalCheckMaster(unittest.TestCase):
+    """Checks that check_master.py finds wrong values, wrong stds, missing rows and wrong seed counts."""
     def test_all_rows_match(self):
         with tempfile.TemporaryDirectory() as d:
             code, res, text = cm_run(Path(d), CM_GOOD)
@@ -954,16 +980,19 @@ TRD_SENT = ("Pharmacokinetic properties of abacavir were not altered by the addi
 
 
 def trd_ent(text, start, end):
+    """Build an entity dict with one character span."""
     return {"text": text, "offsets": [[start, end]]}
 
 
 def trd_inst(iid, doc, source, label="negative"):
+    """Build an instance on TRD_SENT with abacavir and lamivudine as the pair."""
     return {"instance_id": iid, "document_id": doc, "source": source, "label": label,
             "sentence": TRD_SENT, "sentence_placeholder": "DRUG1 x DRUG2",
             "e1": trd_ent("abacavir", 30, 38), "e2": trd_ent("lamivudine", 82, 92)}
 
 
 class TestTransformerMarkers(unittest.TestCase):
+    """Checks that transformer data.py puts the entity markers around the right drug mentions."""
     def test_offsets_match_text(self):
         self.assertEqual(TRD_SENT[30:38], "abacavir")
         self.assertEqual(TRD_SENT[82:92], "lamivudine")
@@ -997,6 +1026,7 @@ class TestTransformerMarkers(unittest.TestCase):
 
 
 class TestTransformerSplits(unittest.TestCase):
+    """Checks the document-level train/validation split, document sampling and learning-curve subsets."""
     def setUp(self):
         self.data = [trd_inst(f"d{d}.p{p}", f"d{d}", "DrugBank" if d < 40 else "MedLine")
                      for d in range(50) for p in range(3)]
@@ -1036,6 +1066,7 @@ class TestTransformerSplits(unittest.TestCase):
 
 
 class TestTransformerLengthGrouping(unittest.TestCase):
+    """Checks length-grouped batching: every index once, less padding than random, seed-controlled."""
     def setUp(self):
         self.lengths = [(i * 37) % 101 + 5 for i in range(1000)]
 
@@ -1047,6 +1078,7 @@ class TestTransformerLengthGrouping(unittest.TestCase):
 
     def test_less_padding_than_random(self):
         def padded(batches):
+            """Return the total padded size of the batches (batch size times its longest item)."""
             return sum(len(b) * max(self.lengths[i] for i in b) for b in batches)
         grouped = tr_data.length_grouped_batches(self.lengths, 16, seed=1)
         import random
@@ -1061,6 +1093,7 @@ class TestTransformerLengthGrouping(unittest.TestCase):
 
 
 class TestTransformerClassWeights(unittest.TestCase):
+    """Checks the balanced, sqrt and none class-weight schemes."""
     def test_schemes(self):
         labels = [0] * 80 + [1] * 10 + [2] * 5 + [3] * 4 + [4] * 1
         bal = tr_data.class_weights(labels, "balanced")
@@ -1080,11 +1113,13 @@ class TestTransformerClassWeights(unittest.TestCase):
 # ----------------------------------------------------------------------
 
 def mem_ent(sentence, text, start=None, typ="drug"):
+    """Build an entity dict for text in sentence (its first occurrence unless start is given)."""
     start = sentence.index(text) if start is None else start
     return {"text": text, "type": typ, "offsets": [[start, start + len(text)]]}
 
 
 def mem_inst(iid, sentence, a, b, label="effect", a_start=None, b_start=None, types=("drug", "drug")):
+    """Build an instance in the shared format for drugs a and b in sentence."""
     return {"instance_id": iid, "document_id": "d", "source": "DrugBank", "label": label,
             "sentence": sentence, "sentence_placeholder": "DRUG1 x DRUG2",
             "e1": mem_ent(sentence, a, a_start, types[0]), "e2": mem_ent(sentence, b, b_start, types[1])}
@@ -1098,6 +1133,7 @@ MEM_VOCAB = tr_memorization.name_vocab(MEM_TRAIN)
 
 
 class TestTransformerSwap(unittest.TestCase):
+    """Checks drug-name swapping in memorization.py: offsets, consistency, whole words, determinism."""
     def test_offsets_point_at_new_names(self):
         s = "Lithium levels rise when lithium is given with thiazides."
         x = mem_inst("x", s, "Lithium", "thiazides", types=("drug", "group"))
@@ -1157,6 +1193,7 @@ class TestTransformerSwap(unittest.TestCase):
 
 
 class TestTransformerCoverage(unittest.TestCase):
+    """Checks how memorization.py measures which test drugs and pairs were seen in training."""
     def test_buckets(self):
         test = [mem_inst("a", "Warfarin and aspirin.", "Warfarin", "aspirin"),
                 mem_inst("b", "Warfarin and lithium.", "Warfarin", "lithium"),
@@ -1191,6 +1228,7 @@ class TestTransformerCoverage(unittest.TestCase):
 
 
 class TestTransformerRunId(unittest.TestCase):
+    """Checks the run IDs built by make_run_id."""
     def test_formats(self):
         self.assertEqual(tr_data.make_run_id("bert", "markers", 1), "bert_markers_seed1")
         self.assertEqual(tr_data.make_run_id("bioclinical-modernbert", "markers", 2, lc_pct=25, lc_seed=2),
@@ -1202,6 +1240,7 @@ class TestTransformerRunId(unittest.TestCase):
 
 
 class TestTransformerMatchedStepEpochs(unittest.TestCase):
+    """Checks that learning-curve runs get the same number of training steps as the full run."""
     def test_same_steps_as_full_run(self):
         self.assertEqual([tr_data.matched_step_epochs(p) for p in (10, 25, 50, 100)], [50, 20, 10, 5])
         self.assertEqual(tr_data.matched_step_epochs(50, full_epochs=4), 8)
@@ -1216,10 +1255,12 @@ RQ_PY = sys.executable
 
 
 def rq_job(name, code):
+    """Return a queue job (name, command) that runs the given Python code."""
     return (name, [RQ_PY, "-c", code])
 
 
 class TestTransformerRunQueue(unittest.TestCase):
+    """Checks run_queue.py: return codes, logs, parallel GPUs and the deadline."""
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
 
@@ -1257,6 +1298,7 @@ class TestTransformerRunQueue(unittest.TestCase):
 # ----------------------------------------------------------------------
 
 def sc_write_log(folder, tag, lr, f1s, bs=16, cw="balanced"):
+    """Write a fake tuning-run log with the given validation F1 per epoch; return its run_id."""
     run_id = f"{tag}_bioclinical-modernbert_markers_seed1"
     history = [{"epoch": i + 1, "train_loss": 0.1, "val_p": f - 0.05, "val_r": f + 0.05, "val_f1": f}
                for i, f in enumerate(f1s)]
@@ -1271,6 +1313,7 @@ def sc_write_log(folder, tag, lr, f1s, bs=16, cw="balanced"):
 
 
 class TestTransformerSelect(unittest.TestCase):
+    """Checks that select_config.py picks the best tuning run, breaks ties and names the final run."""
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.logs = os.path.join(self.tmp.name, "logs")
@@ -1329,6 +1372,7 @@ class TestTransformerSelect(unittest.TestCase):
 # ----------------------------------------------------------------------
 
 class TestLLMKappa(unittest.TestCase):
+    """Checks raw agreement and Cohen's kappa in analyze_llm.py."""
     def test_identical_predictions(self):
         a = ["effect", "negative", "advise", "negative"]
         self.assertEqual(analyze_llm.kappa(a, a), (1.0, 1.0))
@@ -1345,6 +1389,7 @@ class TestLLMKappa(unittest.TestCase):
 
 
 class TestLLMWhoIsRight(unittest.TestCase):
+    """Checks the counts of which of two runs gets each pair right in analyze_llm.py."""
     def test_counts(self):
         gold = ["effect", "negative", "int", "advise"]
         a = ["effect", "negative", "negative", "effect"]   # right on 0, 1
@@ -1356,6 +1401,7 @@ class TestLLMWhoIsRight(unittest.TestCase):
 
 
 class TestLLMLenientLabel(unittest.TestCase):
+    """Checks the lenient reading of invalid LLM answers (near misses such as 'advice')."""
     def test_near_miss_is_mapped(self):
         self.assertEqual(analyze_llm.lenient_label('{"label": "advice"}', "negative", False), "advise")
         self.assertEqual(analyze_llm.lenient_label('```json\n{"label": " Advice "}\n```', "negative", False), "advise")
@@ -1389,10 +1435,12 @@ CO_TRAIN = {"test_inference_time_sec": 0.3, "gpu": "NVIDIA L4", "train_time_min"
 
 
 def co_run(preds=CO_PREDS, log=CO_LOG):
+    """Run check_run on copies of the example predictions and log."""
     return check_outputs.check_run("fewshot-x", CO_GOLD, copy.deepcopy(preds), copy.deepcopy(log), CO_TRAIN)
 
 
 class TestLLMCheckRun(unittest.TestCase):
+    """Checks that check_outputs.py validates an LLM run's predictions, log and gold labels."""
     def test_clean_run_passes(self):
         rep = co_run()
         self.assertTrue(rep["ok"], rep["problems"])
@@ -1467,11 +1515,13 @@ D6_LLM = ["mechanism", "negative", "mechanism", "effect", "effect", "negative", 
 
 
 def d6_write_preds(folder, method, run, preds):
+    """Write an example predictions file for method and run into folder."""
     pd.DataFrame({"instance_id": [p[0] for p in D6_PAIRS], "gold": D6_GOLD, "pred": preds,
                   "method": method, "run_id": run}).to_csv(folder / f"{method}_{run}.csv", index=False)
 
 
 def d6_make_example(root: Path):
+    """Write the example predictions and instance file under root; return their paths."""
     preds = root / "preds"
     preds.mkdir()
     d6_write_preds(preds, "classical", "xgboost_weighted", D6_CLASSICAL)
@@ -1491,6 +1541,7 @@ def d6_make_example(root: Path):
 
 
 class TestLLMDay6Helpers(unittest.TestCase):
+    """Checks the day6_errors.py helpers: error kinds, buckets, confusion order and run specs."""
     def test_kind_of(self):
         self.assertEqual(de.kind_of("effect", "effect"), "correct")
         self.assertEqual(de.kind_of("effect", "negative"), "missed")
@@ -1517,6 +1568,7 @@ class TestLLMDay6Helpers(unittest.TestCase):
 
 
 class TestLLMDay6EndToEnd(unittest.TestCase):
+    """Runs day6_errors.py on the small example and checks its output tables."""
     @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
@@ -1585,6 +1637,7 @@ class TestLLMDay6EndToEnd(unittest.TestCase):
 # ----------------------------------------------------------------------
 
 def ft_pair(i, label, doc="DDI-DrugBank.d1", marked=True):
+    """Build an example pair for the ft_core tests (with a marked sentence unless marked=False)."""
     return {"instance_id": f"{doc}.s0.p{i}", "label": label, "document_id": doc,
             "marked": "<DRUG1>a</DRUG1> b <DRUG2>c</DRUG2>" if marked else None, "e1_text": "a", "e2_text": "c"}
 
@@ -1595,6 +1648,7 @@ class FtFakeTokenizer:
         self.system_ok = system_ok
 
     def apply_chat_template(self, messages, tokenize=False, add_generation_prompt=True):
+        """Join messages as '<role>content' blocks; raise if a system role is not supported."""
         if not self.system_ok and any(m["role"] == "system" for m in messages):
             raise ValueError("System role not supported")
         text = "".join(f"<{m['role']}>{m['content']}" for m in messages)
@@ -1602,6 +1656,7 @@ class FtFakeTokenizer:
 
 
 class TestLLMFtSplits(unittest.TestCase):
+    """Checks the document-level train/validation split and ID-file filtering in ft_core.py."""
     def test_document_level_split(self):
         pairs = [ft_pair(0, "effect", "DDI-DrugBank.d1"), ft_pair(1, "negative", "DDI-DrugBank.d2"),
                  ft_pair(2, "negative", "DDI-DrugBank.d1")]
@@ -1638,6 +1693,7 @@ class TestLLMFtSplits(unittest.TestCase):
 
 
 class TestLLMFtEpochSample(unittest.TestCase):
+    """Checks the per-epoch sampling of negative pairs in ft_core.py."""
     def setUp(self):
         self.pairs = ([ft_pair(i, "effect") for i in range(10)] + [ft_pair(100 + i, "negative") for i in range(100)]
                       + [ft_pair(999, "negative", marked=False)])
@@ -1662,6 +1718,7 @@ class TestLLMFtEpochSample(unittest.TestCase):
 
 
 class TestLLMFtPrompts(unittest.TestCase):
+    """Checks the fine-tuning prompts, chat text and answer format in ft_core.py."""
     def test_full_and_short_system_prompt(self):
         p = ft_pair(0, "effect")
         self.assertEqual(fc.messages_for(p, "full")[0]["content"], llm_prompting.SYSTEM_PROMPT)
@@ -1684,6 +1741,7 @@ class TestLLMFtPrompts(unittest.TestCase):
 
 
 class TestLLMFtEncoding(unittest.TestCase):
+    """Checks token encoding, the length limit, batching and padding in ft_core.py."""
     def test_loss_only_on_answer(self):
         ids, labels = fc.encode_example([1, 2, 3], [7, 8, 0], max_len=10)
         self.assertEqual(ids, [1, 2, 3, 7, 8, 0])
@@ -1709,12 +1767,14 @@ LLM_S = "Ketoconazole increases the blood levels of midazolam."
 
 
 def llm_quiet(fn, *a):
+    """Call fn(*a) with stdout and stderr captured; return (exit code, stdout, stderr)."""
     with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()) as err:
         code = fn(*a)
     return code, out.getvalue(), err.getvalue()
 
 
 class TestLLMMarking(unittest.TestCase):
+    """Checks marking the DRUG1/DRUG2 spans in a sentence with mark_pair."""
     def test_basic(self):
         self.assertEqual(llm_prompting.mark_pair(LLM_S, (0, 12), (43, 52)),
                          "<DRUG1>Ketoconazole</DRUG1> increases the blood levels of <DRUG2>midazolam</DRUG2>.")
@@ -1734,6 +1794,7 @@ class TestLLMMarking(unittest.TestCase):
 
 
 class TestLLMParsing(unittest.TestCase):
+    """Checks parsing of valid and invalid LLM answers."""
     def test_valid_answers(self):
         for raw in ['{"label": "mechanism"}', '```json\n{"label": "mechanism"}\n```',
                     'Answer: {"label": "mechanism"} done', '{"label": " Mechanism "}',
@@ -1756,6 +1817,7 @@ class TestLLMParsing(unittest.TestCase):
 
 
 class TestLLMPrompts(unittest.TestCase):
+    """Checks zero-shot and few-shot prompt messages and the fixed few-shot selection."""
     def test_zero_shot_messages(self):
         m = llm_prompting.build_messages({"marked": "<DRUG1>a</DRUG1> b <DRUG2>c</DRUG2>", "e1_text": "a", "e2_text": "c"})
         self.assertEqual([x["role"] for x in m], ["system", "user"])
@@ -1781,7 +1843,9 @@ class TestLLMPrompts(unittest.TestCase):
 
 
 class TestLLMDataLayouts(unittest.TestCase):
+    """Checks reading instance records with different field layouts into marked pairs."""
     def check(self, rec, e1="Ketoconazole", e2="midazolam"):
+        """Convert rec with to_pair, assert both drugs are named and marked, and return the pair."""
         p = llm_data.to_pair(rec)
         self.assertEqual((p["e1_text"], p["e2_text"]), (e1, e2))
         self.assertIn(f"<DRUG1>{e1}</DRUG1>", p["marked"])
@@ -1854,6 +1918,7 @@ class TestLLMDataLayouts(unittest.TestCase):
 
 
 class TestLLMBackends(unittest.TestCase):
+    """Checks the API backends: unknown names, missing keys and request formats (with a fake HTTP post)."""
     def test_unknown_backend(self):
         with self.assertRaises(backends.BackendError):
             backends.make_backend("nope")
@@ -1869,6 +1934,7 @@ class TestLLMBackends(unittest.TestCase):
         sent = {}
 
         def fake_post(url, payload, headers, **_):
+            """Record the request and return a fake Gemini response."""
             sent.update(url=url, payload=payload, headers=headers)
             return {"candidates": [{"content": {"parts": [{"text": '{"label": "effect"}'}]}}]}
 
@@ -1886,6 +1952,7 @@ class TestLLMBackends(unittest.TestCase):
         sent = {}
 
         def fake_post(url, payload, headers, **_):
+            """Record the request and return a fake OpenAI response."""
             sent.update(url=url, payload=payload, headers=headers)
             return {"choices": [{"message": {"content": '{"label": "int"}'}}]}
 
@@ -1903,6 +1970,7 @@ class TestLLMBackends(unittest.TestCase):
 
 
 class TestLLMEndToEnd(unittest.TestCase):
+    """Checks a dummy-backend run of run_llm.py: team-format output, resuming and bad run IDs."""
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)

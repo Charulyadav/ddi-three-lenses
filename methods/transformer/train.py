@@ -44,6 +44,7 @@ POS_IDS = [L2I[l] for l in POSITIVE]
 
 
 def set_seed(seed):
+    """Seed Python, NumPy and PyTorch (CPU and all GPUs)."""
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -51,6 +52,8 @@ def set_seed(seed):
 
 
 def encode(insts, tok, mode, max_len):
+    """Tokenize instances into (ids, pos1, pos2, label) items, with the positions of the two start tokens.
+    Returns the items and how many lost a target drug to truncation (those use position 0)."""
     start1, start2 = ("[E1]", "[E2]") if mode == "markers" else ("DRUG1", "DRUG2")
     id1, id2 = tok.convert_tokens_to_ids(start1), tok.convert_tokens_to_ids(start2)
     items, lost = [], 0
@@ -65,7 +68,9 @@ def encode(insts, tok, mode, max_len):
 
 
 def make_collate(pad_id):
+    """Build a collate function that pads a batch with pad_id."""
     def collate(batch):
+        """Pad a batch into tensors: (input ids, attention mask, pos1, pos2, labels)."""
         n = max(len(b[0]) for b in batch)
         ids = torch.full((len(batch), n), pad_id, dtype=torch.long)
         mask = torch.zeros((len(batch), n), dtype=torch.long)
@@ -80,6 +85,7 @@ def make_collate(pad_id):
 
 
 class PairClassifier(nn.Module):
+    """Transformer encoder plus a linear head on the concatenated embeddings of the two target start tokens."""
     def __init__(self, hf_id, vocab_size, n_labels=len(LABELS), dropout=0.1):
         super().__init__()
         self.encoder = AutoModel.from_pretrained(hf_id)
@@ -89,6 +95,7 @@ class PairClassifier(nn.Module):
         self.head = nn.Linear(2 * hidden, n_labels)
 
     def forward(self, ids, mask, p1, p2):
+        """Logits for each pair from the encoder states at positions p1 and p2."""
         h = self.encoder(input_ids=ids, attention_mask=mask).last_hidden_state
         rows = torch.arange(h.size(0), device=h.device)
         pair = torch.cat([h[rows, p1], h[rows, p2]], dim=-1)
@@ -105,6 +112,7 @@ def eval_loader(items, collate, batch_size=64):
 
 @torch.no_grad()
 def predict(model, loader_and_order, device, amp_dtype):
+    """Predicted label indices for an (eval loader, order) pair, returned in the original input order."""
     loader, order = loader_and_order
     model.eval()
     sorted_preds = []
@@ -131,11 +139,13 @@ def write_preds(path, insts, preds, run_id):
 
 
 def micro_f1(gold, pred):
+    """Micro precision, recall and F1 over the four positive classes."""
     p, r, f, _ = precision_recall_fscore_support(gold, pred, labels=POS_IDS, average="micro", zero_division=0)
     return p, r, f
 
 
 def main():
+    """Parse arguments, fine-tune with early stopping on validation F1, and write predictions and the run log."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True, help=f"one of {list(MODELS)} or a Hugging Face model ID")
     ap.add_argument("--input", choices=["markers", "placeholder"], default="markers")

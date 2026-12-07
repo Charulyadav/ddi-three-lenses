@@ -25,12 +25,14 @@ S = "Ketoconazole increases the blood levels of midazolam."
 
 
 def quiet(fn, *a):
+    """Call fn(*a) with stdout and stderr captured; return (result, stdout text, stderr text)."""
     with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()) as err:
         code = fn(*a)
     return code, out.getvalue(), err.getvalue()
 
 
 class TestMarking(unittest.TestCase):
+    """Tests for mark_pair(): <DRUG1>/<DRUG2> tagging and invalid spans."""
     def test_basic(self):
         self.assertEqual(mark_pair(S, (0, 12), (43, 52)),
                          "<DRUG1>Ketoconazole</DRUG1> increases the blood levels of <DRUG2>midazolam</DRUG2>.")
@@ -50,6 +52,7 @@ class TestMarking(unittest.TestCase):
 
 
 class TestParsing(unittest.TestCase):
+    """Tests for parse_answer() on valid and invalid model answers."""
     def test_valid_answers(self):
         for raw in ['{"label": "mechanism"}', '```json\n{"label": "mechanism"}\n```',
                     'Answer: {"label": "mechanism"} done', '{"label": " Mechanism "}',
@@ -72,6 +75,7 @@ class TestParsing(unittest.TestCase):
 
 
 class TestPrompts(unittest.TestCase):
+    """Tests for building zero-shot and few-shot messages and choosing few-shot examples."""
     def test_zero_shot_messages(self):
         m = build_messages({"marked": "<DRUG1>a</DRUG1> b <DRUG2>c</DRUG2>", "e1_text": "a", "e2_text": "c"})
         self.assertEqual([x["role"] for x in m], ["system", "user"])
@@ -97,7 +101,9 @@ class TestPrompts(unittest.TestCase):
 
 
 class TestDataLayouts(unittest.TestCase):
+    """Tests that data.py reads different record layouts and marks the drugs correctly."""
     def check(self, rec, e1="Ketoconazole", e2="midazolam"):
+        """Convert rec with to_pair, check both drug names and tags, and return the pair."""
         p = data.to_pair(rec)
         self.assertEqual((p["e1_text"], p["e2_text"]), (e1, e2))
         self.assertIn(f"<DRUG1>{e1}</DRUG1>", p["marked"])
@@ -170,6 +176,7 @@ class TestDataLayouts(unittest.TestCase):
 
 
 class TestBackends(unittest.TestCase):
+    """Tests for the API backends: errors, request format and blocked answers (no network calls)."""
     def test_unknown_backend(self):
         with self.assertRaises(backends.BackendError):
             backends.make_backend("nope")
@@ -185,6 +192,7 @@ class TestBackends(unittest.TestCase):
         sent = {}
 
         def fake_post(url, payload, headers, **_):
+            """Stand-in for _post_json: record the request and return a fixed Gemini response."""
             sent.update(url=url, payload=payload, headers=headers)
             return {"candidates": [{"content": {"parts": [{"text": '{"label": "effect"}'}]}}]}
 
@@ -202,6 +210,7 @@ class TestBackends(unittest.TestCase):
         sent = {}
 
         def fake_post(url, payload, headers, **_):
+            """Stand-in for _post_json: record the request and return a fixed OpenAI response."""
             sent.update(url=url, payload=payload, headers=headers)
             return {"choices": [{"message": {"content": '{"label": "int"}'}}]}
 
@@ -219,6 +228,7 @@ class TestBackends(unittest.TestCase):
 
 
 class TestEndToEnd(unittest.TestCase):
+    """End-to-end tests of run_llm.py with the dummy backend on a small instance file."""
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)

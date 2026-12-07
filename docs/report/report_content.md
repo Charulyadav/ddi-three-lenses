@@ -535,6 +535,7 @@ python methods/classical/day4.py ablation                # feature ablation
 python methods/classical/day4.py lc                      # learning curve
 python methods/classical/day5.py                         # feature weights, bootstrap, error analysis
 ```
+Run these in order: `day5.py` needs the models saved by `final_train.py`. The scripts stop with a clear message if an earlier step is missing.
 
 **6. Transformer** (GPU; see `methods/transformer/README.md`)
 ```
@@ -553,7 +554,7 @@ python methods/llm/analyze_llm.py                        # CPU: CIs, paired test
 ```
 The fine-tuning flags matter: the script's defaults (2 epochs, 2 negatives per interaction, full prompt) would train a different model. `methods/llm/colab_llm.ipynb` and `kaggle_llm.ipynb` run the same commands.
 
-**8. Evaluate and compare** (CPU)
+**8. Evaluate and compare** (CPU; `day6_compare.py` uses the scispaCy parse cache from step 5, so run `preprocess.py` first)
 ```
 python eval/evaluate.py preds/                           # micro, per-class, macro and detection F1 for every run
 python eval/check_master.py                              # check master_results.csv against the script

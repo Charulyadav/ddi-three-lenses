@@ -22,6 +22,7 @@ FIELDS = ["run_id", "backend", "model", "few_shot", "prompt_version", "split", "
 
 
 def summarise(log_path: Path) -> dict:
+    """Summarise one run log with its config: pair counts, validity, timing and the commonest errors."""
     rows = [json.loads(line) for line in open(log_path, encoding="utf-8") if line.strip()]
     cfg_path = log_path.parent / f"{log_path.stem}.config.json"
     cfg = json.loads(cfg_path.read_text()) if cfg_path.exists() else {}
@@ -41,6 +42,7 @@ def summarise(log_path: Path) -> dict:
 
 
 def main(argv=None) -> int:
+    """Command-line entry point: print a summary line per run log and optionally save summary.csv."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--save", action="store_true", help="write results/llm_logs/summary.csv")
     args = ap.parse_args(argv)
