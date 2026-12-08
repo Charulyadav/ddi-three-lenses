@@ -16,7 +16,9 @@ We compare three families of methods on the DDI Extraction 2013 corpus (classify
 |---|---|
 | Project demo (no setup, no data, plain Python 3) | `python demo.py` |
 | All unit tests of the team (173) | `python -m unittest tests/test_ddi_project.py -v` |
-| Full report content | `docs/report/report_content.md` |
+| Final report (PDF) | `103.FinalReport.pdf` |
+| Presentation slides | `103.FinalPresentation.pptx` |
+| Report content (text version) | `docs/report/report_content.md` |
 | Every reported number | `results/master_results.csv` |
 | Cross-method findings | `results/comparison/README.md` |
 
