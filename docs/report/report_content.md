@@ -490,7 +490,7 @@ ddi-three-lenses/
 │   ├── transformer_analysis/   2×2, name swap, coverage, learning curve
 │   ├── llm_logs/, llm_analysis/   LLM runs, validity, analysis
 │   ├── comparison/          cross-method significance, errors/, coverage/, subsets, ensemble
-│   └── figures/             combined report figures (fig1–fig6)
+│   └── figures/             combined report figures (fig1–fig7)
 ├── tools/build_demo_data.py  refreshes the data embedded in demo.py
 └── docs/                    predictions format, report drafts
 ```

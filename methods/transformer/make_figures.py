@@ -1,8 +1,8 @@
 """Day 6 (Charul): combined comparison figures for the report and slides.
 
-Reads only result files already in the repo (no predictions, no GPU):
+Reads only files already in the repo (no GPU):
   results/master_results.csv, results/transformer_analysis/*.csv, results/classical/learning_curve.csv,
-  results/comparison/coverage/coverage_by_method.csv
+  results/comparison/coverage/coverage_by_method.csv, and for fig 7 three prediction files in preds/
 Writes PNG files to results/figures/:
   fig1_main_results      test micro F1 of every method and model
   fig2_two_by_two        architecture x domain pretraining, seed by seed
@@ -10,6 +10,7 @@ Writes PNG files to results/figures/:
   fig4_per_class         per-class F1 of the best run of each method
   fig5_coverage          F1 by how many target drugs were seen in training
   fig6_name_swap         prediction flips when the two drug names are swapped
+  fig7_confusion         confusion matrices of XGBoost, the median transformer seed and the fine-tuned LLM
 
 One color per method in every figure (classical blue, transformer orange, LLM aqua; palette
 checked for color-vision deficiency). Values are printed on the marks, so color is never the
@@ -33,6 +34,7 @@ COLOR = {"classical": "#257de0", "transformer": "#f47230", "llm": "#00b894"}
 GENERAL = "#9c9c9c"   # general-domain pretraining in the 2x2 (a neutral, not a method color)
 INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
 LABELS = ["mechanism", "effect", "advise", "int"]
+ALL_LABELS = LABELS + ["negative"]
 
 plt.rcParams.update({
     "font.family": "DejaVu Sans", "font.size": 9, "axes.titlesize": 10, "axes.titleweight": "bold",
@@ -334,8 +336,59 @@ def fig_name_swap(ns, out):
     save(fig, out, "fig6_name_swap")
 
 
+# ---------------------------------------------------------------- fig 7
+CONFUSION_RUNS = [  # (prediction file, panel title, method color)
+    ("preds/classical_xgboost_weighted.csv", "Classical (XGBoost)", "classical"),
+    ("preds/transformer_bioclinical-modernbert_markers_seed4.csv", "Transformer (BioClinical ModernBERT, seed 4)",
+     "transformer"),
+    ("preds/llm_ft-qwen1.5b_seed1.csv", "LLM (Qwen2.5-1.5B fine-tuned)", "llm"),
+]
+
+
+def confusion_counts(path):
+    """Count (gold, pred) pairs in one prediction file; returns a 5x5 list of lists in ALL_LABELS order."""
+    index = {lab: i for i, lab in enumerate(ALL_LABELS)}
+    m = [[0] * len(ALL_LABELS) for _ in ALL_LABELS]
+    for r in read_csv(path):
+        m[index[r["gold"]]][index[r["pred"]]] += 1
+    return m
+
+
+def fig_confusion(out):
+    """Figure 7: test-set confusion matrices for XGBoost, the median transformer seed and the fine-tuned LLM.
+
+    Each cell shows the number of pairs and its share of the gold row; color = row share."""
+    from matplotlib.colors import LinearSegmentedColormap
+    fig, axes = plt.subplots(1, 3, figsize=(13.5, 4.6), sharey=True)
+    for k, (ax, (path, title, method)) in enumerate(zip(axes, CONFUSION_RUNS)):
+        m = confusion_counts(path)
+        share = [[c / sum(row) for c in row] for row in m]
+        cmap = LinearSegmentedColormap.from_list(method, ["#ffffff", COLOR[method]])
+        ax.imshow(share, cmap=cmap, vmin=0, vmax=1)
+        for i, row in enumerate(m):
+            for j, c in enumerate(row):
+                dark = share[i][j] > 0.55
+                ax.text(j, i - 0.12, f"{c:,}", ha="center", va="center", fontsize=8.5,
+                        fontweight="bold" if i == j else "normal", color="white" if dark else INK)
+                ax.text(j, i + 0.22, f"{100 * share[i][j]:.0f}%", ha="center", va="center", fontsize=6.5,
+                        color="white" if dark else INK2)
+        ax.set_xticks(range(len(ALL_LABELS)), ALL_LABELS, rotation=35, ha="right")
+        ax.set_yticks(range(len(ALL_LABELS)), ALL_LABELS)
+        ax.grid(False)
+        for side in ("left", "bottom"):
+            ax.spines[side].set_visible(False)
+        ax.set_title(title, loc="left", fontsize=9.5)
+        ax.set_xlabel("Predicted label")
+        if k == 0:
+            ax.set_ylabel("Gold label")
+    fig.suptitle("Confusion matrices on the test set (5,716 pairs)", x=0.01, ha="left", fontsize=11)
+    fig.text(0.01, -0.09, "Cell = number of pairs, with its share of the gold row below. Color = row share.",
+             fontsize=7.5, color=INK2)
+    save(fig, out, "fig7_confusion")
+
+
 def main():
-    """Read the result CSVs and write all six figures to --out."""
+    """Read the result files and write all seven figures to --out."""
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="results/figures")
     args = ap.parse_args()
@@ -348,6 +401,7 @@ def main():
     fig_per_class(master, args.out)
     fig_coverage(read_csv("results/comparison/coverage/coverage_by_method.csv"), args.out)
     fig_name_swap(read_csv("results/transformer_analysis/name_swap.csv"), args.out)
+    fig_confusion(args.out)
 
 
 if __name__ == "__main__":
