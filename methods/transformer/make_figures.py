@@ -27,6 +27,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
+from matplotlib.patches import Patch  # noqa: E402
 
 COLOR = {"classical": "#257de0", "transformer": "#f47230", "llm": "#00b894"}
 GENERAL = "#9c9c9c"   # general-domain pretraining in the 2x2 (a neutral, not a method color)
@@ -67,84 +68,122 @@ def seed_f1(master, group):
             if r["method"] == "transformer" and r["run_id"].startswith(group + "_seed")]
 
 
+# ---------------------------------------------------------------- shared helpers for figs 1, 2, 5
+CI_HANDLE = Line2D([], [], color=INK, lw=1.2, label="95% CI over test pairs (transformer: typical CI of one run)")
+SEED_HANDLE = Line2D([], [], marker="o", ls="", ms=5, mfc="white", mec=INK, label="one training run (seed)")
+
+
+def seed_rows(master, group):
+    """Seed rows of one transformer group in master_results.csv."""
+    return [r for r in master if r["method"] == "transformer" and r["run_id"].startswith(group + "_seed")]
+
+
+def seed_summary(rows, f1_key="micro_f1", lo_key="f1_ci_low", hi_key="f1_ci_high"):
+    """Mean F1 over seeds, the average single-run CI placed around that mean, and the seed values."""
+    f1 = [float(r[f1_key]) for r in rows]
+    m = statistics.mean(f1)
+    lo = statistics.mean(float(r[f1_key]) - float(r[lo_key]) for r in rows)
+    hi = statistics.mean(float(r[hi_key]) - float(r[f1_key]) for r in rows)
+    return m, m - lo, m + hi, f1
+
+
+def bar_with_spread(ax, x, f1, lo, hi, seeds, color, width, horizontal=False):
+    """Bar from 0, a thin black CI line, and white seed dots. Returns the far end of the marks."""
+    if horizontal:
+        ax.barh(x, f1, height=width, color=color, zorder=2)
+        ax.plot([lo, hi], [x, x], color=INK, lw=1.2, zorder=3)
+        if seeds:
+            ax.scatter(seeds, [x] * len(seeds), s=16, color="white", edgecolor=INK, lw=0.8, zorder=4)
+    else:
+        ax.bar(x, f1, width=width, color=color, zorder=2)
+        ax.plot([x, x], [lo, hi], color=INK, lw=1.2, zorder=3)
+        if seeds:
+            ax.scatter([x] * len(seeds), seeds, s=16, color="white", edgecolor=INK, lw=0.8, zorder=4)
+    return max([hi] + list(seeds))
+
+
 # ---------------------------------------------------------------- fig 1
 def fig_main(master, out):
-    """Figure 1: test micro F1 of every method and model, with CIs or seed spread."""
-    rows = []  # (label, method, f1, low, high, seed values, value as written in the CSV)
-    for r in master:
-        if r["method"] == "classical":
-            rows.append((r["run_id"].replace("_weighted", "").replace("linsvm", "Linear SVM")
-                         .replace("logreg", "Logistic regression").replace("xgboost", "XGBoost"),
-                         "classical", float(r["micro_f1"]), float(r["f1_ci_low"]), float(r["f1_ci_high"]), [], r["micro_f1"]))
-    for group, label in (("bert_markers", "BERT-base"), ("biobert_markers", "BioBERT"),
-                         ("modernbert_markers", "ModernBERT-base (5 ep)"),
-                         ("ep10_modernbert_markers", "ModernBERT-base (10 ep)"),
-                         ("bioclinical-modernbert_markers", "BioClinical ModernBERT")):
-        v = seed_f1(master, group)
-        m, s = statistics.mean(v), statistics.stdev(v)
-        rows.append((label, "transformer", m, m - s, m + s, v, f"{m:.3f}"))
-    for r in master:
-        if r["method"] == "llm":
-            label = {"zeroshot-qwen1.5b": "Qwen2.5-1.5B zero-shot", "fewshot-qwen1.5b": "Qwen2.5-1.5B few-shot",
-                     "ft-qwen1.5b_seed1": "Qwen2.5-1.5B LoRA fine-tuned"}.get(r["run_id"], r["run_id"])
-            rows.append((label, "llm", float(r["micro_f1"]), float(r["f1_ci_low"]), float(r["f1_ci_high"]), [], r["micro_f1"]))
+    """Figure 1: test micro F1 of every model as bars, with 95% CIs over test pairs and seed dots."""
+    rows = []  # (label, method, f1, lo, hi, seeds, value as written)
+    for rid, label in (("logreg_weighted", "Logistic regression"), ("linsvm_weighted", "Linear SVM"),
+                       ("xgboost_weighted", "XGBoost")):
+        r = next(r for r in master if r["run_id"] == rid)
+        rows.append((label, "classical", float(r["micro_f1"]), float(r["f1_ci_low"]), float(r["f1_ci_high"]), [], r["micro_f1"]))
+    for group, label in (("bert_markers", "BERT-base (3 seeds)"), ("biobert_markers", "BioBERT (3 seeds)"),
+                         ("modernbert_markers", "ModernBERT-base, 5 epochs (3 seeds)"),
+                         ("ep10_modernbert_markers", "ModernBERT-base, 10 epochs (3 seeds)"),
+                         ("bioclinical-modernbert_markers", "BioClinical ModernBERT (5 seeds)")):
+        m, lo, hi, v = seed_summary(seed_rows(master, group))
+        rows.append((label, "transformer", m, lo, hi, v, f"{m:.3f}"))
+    for rid, label in (("zeroshot-qwen1.5b", "Qwen2.5-1.5B zero-shot"), ("fewshot-qwen1.5b", "Qwen2.5-1.5B few-shot"),
+                       ("ft-qwen1.5b_seed1", "Qwen2.5-1.5B LoRA fine-tuned")):
+        r = next(r for r in master if r["run_id"] == rid)
+        rows.append((label, "llm", float(r["micro_f1"]), float(r["f1_ci_low"]), float(r["f1_ci_high"]), [], r["micro_f1"]))
 
-    fig, ax = plt.subplots(figsize=(7.2, 4.6))
-    y = list(range(len(rows)))[::-1]
-    for yi, (label, method, f1, lo, hi, seeds, raw) in zip(y, rows):
-        ax.plot([lo, hi], [yi, yi], color=COLOR[method], lw=2, solid_capstyle="round")
-        if seeds:
-            ax.scatter(seeds, [yi] * len(seeds), s=14, color="white", edgecolor=COLOR[method], lw=1, zorder=3)
-        ax.scatter([f1], [yi], s=55, color=COLOR[method], edgecolor="white", lw=1.5, zorder=4)
-        ax.text(max(hi, max(seeds) if seeds else hi) + 0.012, yi, fmt(raw), va="center", fontsize=8.5, color=INK)
-    ax.set_yticks(y, [r[0] for r in rows])
-    ax.set_xlim(0, 0.95)
-    ax.set_xlabel("Test micro F1 (4 positive classes)")
+    # a gap between method groups
+    ys, y, prev = [], 0.0, None
+    for r in rows:
+        if prev is not None and r[1] != prev:
+            y += 0.6
+        ys.append(-y)
+        y += 1
+        prev = r[1]
+    fig, ax = plt.subplots(figsize=(7.2, 5.0))
+    for yi, (label, method, f1, lo, hi, seeds, raw) in zip(ys, rows):
+        end = bar_with_spread(ax, yi, f1, lo, hi, seeds, COLOR[method], 0.68, horizontal=True)
+        ax.text(end + 0.012, yi, fmt(raw), va="center", fontsize=8.5)
+    ax.set_yticks(ys, [r[0] for r in rows])
+    ax.set_xlim(0, 1.0)
+    ax.set_xticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
+    ax.set_xlabel("Test micro F1 (4 interaction types; higher is better)")
     ax.grid(axis="y", visible=False)
-    ax.set_title("Test micro F1 by method", loc="left")
-    handles = [Line2D([], [], marker="o", ls="-", lw=2, ms=7, color=COLOR[m], label=n)
-               for m, n in (("classical", "Classical (95% CI)"), ("transformer", "Fine-tuned transformer (mean ± std over seeds; rings = seeds)"),
-                            ("llm", "Prompted / fine-tuned LLM (95% CI)"))]
-    ax.legend(handles=handles, loc="upper left", fontsize=7.5)
+    ax.tick_params(axis="y", length=0)
+    ax.set_title("Test micro F1 of every model", loc="left", pad=56)
+    handles = [Patch(color=COLOR["classical"], label="Classical"),
+               Patch(color=COLOR["transformer"], label="Fine-tuned transformer (bar = mean over seeds)"),
+               Patch(color=COLOR["llm"], label="LLM"), CI_HANDLE, SEED_HANDLE]
+    ax.legend(handles=handles, loc="lower left", bbox_to_anchor=(0, 1.0), ncol=2, fontsize=7.5)
     save(fig, out, "fig1_main_results")
 
 
 # ---------------------------------------------------------------- fig 2
 def fig_two_by_two(master, out):
-    """Figure 2: seed-level test F1 for architecture (BERT / ModernBERT) x pretraining domain."""
-    cells = [("BERT", "general", "bert_markers", "BERT-base"), ("BERT", "biomedical", "biobert_markers", "BioBERT"),
-             ("ModernBERT", "general", "modernbert_markers", "ModernBERT-base"),
-             ("ModernBERT", "biomedical", "bioclinical-modernbert_markers", "BioClinical\nModernBERT")]
-    xpos = {("BERT", "general"): 0, ("BERT", "biomedical"): 1, ("ModernBERT", "general"): 2.6,
-            ("ModernBERT", "biomedical"): 3.6}
-    fig, ax = plt.subplots(figsize=(6.4, 3.8))
-    for arch, dom, group, label in cells:
-        x = xpos[(arch, dom)]
-        col = COLOR["transformer"] if dom == "biomedical" else GENERAL
+    """Figure 2: architecture (BERT / ModernBERT) x pretraining domain, bars = seed means, dots = seeds."""
+    bars = [  # (x, group, color, hatch, tick label)
+        (0.0, "bert_markers", GENERAL, None, "BERT-base\n(general)"),
+        (1.0, "biobert_markers", COLOR["transformer"], None, "BioBERT\n(biomedical)"),
+        (2.6, "modernbert_markers", GENERAL, None, "ModernBERT-\nbase\n(general)"),
+        (3.6, "ep10_modernbert_markers", GENERAL, "///", "ModernBERT-\nbase\n10 epochs"),
+        (4.6, "bioclinical-modernbert_markers", COLOR["transformer"], None, "BioClinical\nModernBERT\n(biomedical)")]
+    fig, ax = plt.subplots(figsize=(7.0, 4.2))
+    means = {}
+    for x, group, color, hatch, _ in bars:
         v = seed_f1(master, group)
         m = statistics.mean(v)
-        ax.scatter([x] * len(v), v, s=22, color="white", edgecolor=col, lw=1.2, zorder=3)
-        ax.plot([x - 0.22, x + 0.22], [m, m], color=col, lw=2.5, solid_capstyle="round", zorder=4)
-        ax.text(x + 0.27, m, f"{m:.3f}", va="center", fontsize=8.5)
-        ax.text(x, 0.535, label, ha="center", va="top", fontsize=8)
-    v10 = seed_f1(master, "ep10_modernbert_markers")  # epoch-budget check
-    x = xpos[("ModernBERT", "general")] - 0.55
-    m10 = statistics.mean(v10)
-    ax.scatter([x] * len(v10), v10, s=22, color="white", edgecolor=GENERAL, lw=1.2, zorder=3, linestyle=(0, (2, 1)))
-    ax.plot([x - 0.18, x + 0.18], [m10, m10], color=GENERAL, lw=2.5, ls=(0, (2, 1)), zorder=4)
-    ax.text(x - 0.24, m10, f"{m10:.3f}", ha="right", va="center", fontsize=8.5)
-    ax.set_xticks([0.5, 3.1], ["BERT architecture", "ModernBERT architecture"])
-    ax.tick_params(axis="x", length=0, pad=26)
-    ax.set_xlim(-1.0, 4.4)
-    ax.set_ylim(0.54, 0.88)
+        means[group] = m
+        ax.bar(x, m, width=0.7, color=color, hatch=hatch, edgecolor="white" if hatch else color, lw=0, zorder=2)
+        ax.scatter([x] * len(v), v, s=18, color="white", edgecolor=INK, lw=0.8, zorder=4)
+        ax.text(x, max(v) + 0.015, f"{m:.3f}", ha="center", va="bottom", fontsize=8.5)
+    for xc, gen, bio in ((0.5, "bert_markers", "biobert_markers"),
+                         (3.6, "modernbert_markers", "bioclinical-modernbert_markers")):
+        d = means[bio] - means[gen]
+        ax.text(xc, 0.95, f"biomedical {'+' if d >= 0 else '−'}{abs(d):.3f}", ha="center", fontsize=9, fontweight="bold")
+    ax.text(0.5, -0.24, "BERT architecture", ha="center", fontsize=9.5, transform=ax.get_xaxis_transform())
+    ax.text(3.6, -0.24, "ModernBERT architecture", ha="center", fontsize=9.5, transform=ax.get_xaxis_transform())
+    ax.set_xticks([b[0] for b in bars], [b[4] for b in bars], fontsize=8)
+    ax.tick_params(axis="x", length=0)
+    ax.set_xlim(-0.6, 5.2)
+    ax.set_ylim(0, 1.0)
+    ax.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
     ax.set_ylabel("Test micro F1")
     ax.grid(axis="x", visible=False)
-    ax.set_title("Architecture or domain? Same settings, entity markers", loc="left")
-    handles = [Line2D([], [], color=GENERAL, lw=2.5, label="general-domain pretraining"),
-               Line2D([], [], color=COLOR["transformer"], lw=2.5, label="biomedical pretraining"),
-               Line2D([], [], color=GENERAL, lw=2.5, ls=(0, (2, 1)), label="ModernBERT-base, 10 epochs"),
-               Line2D([], [], marker="o", ls="", ms=5, mfc="white", mec=INK2, label="single seed")]
-    ax.legend(handles=handles, loc="upper left", fontsize=7.5, ncol=2, bbox_to_anchor=(0, 1.03))
+    ax.set_title("Architecture or domain? Same settings, entity markers", loc="left", pad=42)
+    handles = [Patch(color=GENERAL, label="general-domain pretraining"),
+               Patch(color=COLOR["transformer"], label="biomedical pretraining"),
+               Patch(facecolor=GENERAL, hatch="///", edgecolor="white", label="ModernBERT-base trained 10 epochs (check)"),
+               SEED_HANDLE]
+    ax.legend(handles=handles, loc="lower left", bbox_to_anchor=(0, 1.0), ncol=2, fontsize=7.5)
     save(fig, out, "fig2_two_by_two")
 
 
@@ -233,41 +272,41 @@ def fig_per_class(master, out):
 
 # ---------------------------------------------------------------- fig 5
 def fig_coverage(cov, out):
-    """Figure 5: test F1 per drug-coverage bucket for the three methods."""
-    buckets = [("one drug seen", "one drug\nseen"), ("both drugs seen", "both drugs\nseen"),
-               ("neither drug seen", "neither drug\nseen"), ("exact pair is a train interaction", "exact pair is a\ntrain interaction")]
-    tr_mean = "transformer:mean of 5 seeds"
-    runs = [("classical", "classical", "XGBoost (95% CI over pairs)"),
-            (tr_mean, "transformer", "BioClinical ModernBERT (mean ± std over 5 seeds; rings = seeds)"),
-            ("llm", "llm", "Qwen2.5-1.5B LoRA fine-tuned (95% CI over pairs)")]
+    """Figure 5: test F1 per drug-coverage bucket as bars, with 95% CIs over test pairs and seed dots."""
+    buckets = [("neither drug seen", "neither drug\nseen"), ("one drug seen", "one drug\nseen"),
+               ("both drugs seen", "both drugs\nseen"),
+               ("exact pair is a train interaction", "exact pair was a\ntrain interaction\n(subset of both seen)")]
     idx = {(r["bucket"], r["run"]): r for r in cov}
-    fig, ax = plt.subplots(figsize=(6.8, 3.9))
-    off = 0.24
-    for j, (run, method, name) in enumerate(runs):
-        for i, (b, _) in enumerate(buckets):
-            r = idx[(b, run)]
-            x = i + (j - 1) * off
-            f1 = float(r["f1"])
-            if run == tr_mean:
-                sd = float(r["f1_std"])
-                lo, hi = f1 - sd, f1 + sd
-                seeds = [float(idx[(b, f"transformer:seed{k}")]["f1"]) for k in range(1, 6)]
-                ax.scatter([x] * len(seeds), seeds, s=12, color="white", edgecolor=COLOR[method], lw=1, zorder=2)
-                top = max(hi, max(seeds))
+    runs = [("classical", "classical"), ("transformer", "transformer"), ("llm", "llm")]
+    xs_b = [0, 1, 2, 3.45]
+    fig, ax = plt.subplots(figsize=(7.0, 4.3))
+    w = 0.26
+    for (b, _), xb in zip(buckets, xs_b):
+        for j, (run, method) in enumerate(runs):
+            x = xb + (j - 1) * (w + 0.02)
+            if run == "transformer":
+                seeds = [idx[(b, f"transformer:seed{k}")] for k in range(1, 6)]
+                f1, lo, hi, v = seed_summary(seeds, "f1", "ci_low", "ci_high")
             else:
-                lo, hi = float(r["ci_low"]), float(r["ci_high"])
-                top = hi
-            ax.plot([x, x], [lo, hi], color=COLOR[method], lw=2, solid_capstyle="round", zorder=1)
-            ax.scatter([x], [f1], s=45, color=COLOR[method], edgecolor="white", lw=1.2, zorder=3,
-                       label=name if i == 0 else None)
-            ax.text(x, top + 0.015, fmt(r["f1"], 2), ha="center", fontsize=7.5)
-    n_int = {b: int(idx[(b, "classical")]["n_interactions"]) for b, _ in buckets}
-    ax.set_xticks(range(len(buckets)), [f"{lab}\n({n_int[b]} interactions)" for b, lab in buckets])
-    ax.set_ylim(0.3, 1.0)
+                r = idx[(b, run)]
+                f1, lo, hi, v = float(r["f1"]), float(r["ci_low"]), float(r["ci_high"]), []
+            end = bar_with_spread(ax, x, f1, lo, hi, v, COLOR[method], w)
+            ax.text(x, end + 0.012, f"{f1:.2f}", ha="center", va="bottom", fontsize=7.5)
+    ax.axvline(2.72, color=INK2, lw=0.8, ls=(0, (3, 3)))
+    n_int = {b: idx[(b, "classical")]["n_interactions"] for b, _ in buckets}
+    ax.set_xticks(xs_b, [f"{lab}\n({n_int[b]} interactions)" for b, lab in buckets], fontsize=8)
+    ax.tick_params(axis="x", length=0)
+    ax.set_xlim(-0.55, 4.0)
+    ax.set_ylim(0, 1.0)
+    ax.set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
     ax.set_ylabel("Test micro F1")
+    ax.set_xlabel("How many of the two target drugs appear in the training set")
     ax.grid(axis="x", visible=False)
-    ax.set_title("F1 by whether the target drugs were seen in training", loc="left")
-    ax.legend(loc="lower left", fontsize=7.5)
+    ax.set_title("F1 by whether the target drugs were seen in training", loc="left", pad=56)
+    handles = [Patch(color=COLOR["classical"], label="XGBoost"),
+               Patch(color=COLOR["transformer"], label="BioClinical ModernBERT (bar = mean of 5 seeds)"),
+               Patch(color=COLOR["llm"], label="Qwen2.5-1.5B LoRA fine-tuned"), CI_HANDLE, SEED_HANDLE]
+    ax.legend(handles=handles, loc="lower left", bbox_to_anchor=(0, 1.0), ncol=2, fontsize=7.5)
     save(fig, out, "fig5_coverage")
 
 
