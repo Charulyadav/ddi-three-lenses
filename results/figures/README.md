@@ -6,9 +6,9 @@ One color per method in every figure: classical blue, fine-tuned transformer ora
 
 | File | Shows | Source |
 |---|---|---|
-| `fig1_main_results` | Test micro F1 of every method and model. Classical and LLM: 95% bootstrap CI. Transformers: mean ± std over seeds, rings are single seeds. | `results/master_results.csv` |
-| `fig2_two_by_two` | Architecture (BERT, ModernBERT) x domain pretraining (general, biomedical), seed by seed, plus ModernBERT-base with 10 epochs. | `results/master_results.csv` |
+| `fig1_main_results` | Test micro F1 of every method and model. Bar = F1 (transformers: mean over seeds). Black line = 95% bootstrap CI over test pairs (transformers: the average single-seed CI around the mean). White dots = single seeds. | `results/master_results.csv` |
+| `fig2_two_by_two` | Architecture (BERT, ModernBERT) x domain pretraining (general, biomedical), Bar = mean over seeds, white dots = single seeds, hatched bar = ModernBERT-base with 10 epochs. | `results/master_results.csv` |
 | `fig3_learning_curve` | Main transformer (same steps at every size, and fixed 5 epochs) vs XGBoost and Linear SVM on the shared 10/25/50% subsets. Band = ± std over the 3 subset seeds. | `results/transformer_analysis/learning_curve.csv`, `results/classical/learning_curve.csv` |
 | `fig4_per_class` | Per-class F1: XGBoost, BioClinical ModernBERT (mean of 5 seeds, bar = ± std), fine-tuned Qwen. | `results/master_results.csv` |
-| `fig5_coverage` | F1 by how many target drugs were seen in training. XGBoost and LLM: 95% CI over pairs. Transformer: mean ± std over the 5 seeds, rings are single seeds (same numbers as the 5-seed column in `results/comparison/coverage/README.md`). | `results/comparison/coverage/coverage_by_method.csv` |
+| `fig5_coverage` | F1 by how many target drugs were seen in training (neither, one, both; "exact pair was a train interaction" is a subset of "both", set apart by a dashed line). Bar = F1 (transformer: mean of 5 seeds, same numbers as the 5-seed column in `results/comparison/coverage/README.md`). Black line = 95% CI over test pairs (transformer: average single-seed CI). White dots = single seeds. | `results/comparison/coverage/coverage_by_method.csv` |
 | `fig6_name_swap` | Share of predictions that change when both drug names are swapped, per transformer model. | `results/transformer_analysis/name_swap.csv` |
