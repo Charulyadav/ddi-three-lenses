@@ -569,3 +569,11 @@ python methods/transformer/make_figures.py
 ```
 python tools/build_demo_data.py
 ```
+
+## Appendix C: AI Usage Statement
+
+We used Claude (Anthropic), through the Claude Code assistant, during this project. It helped us write and refactor code (data pipeline, analysis scripts, unit tests and `demo.py`), add code comments, draft and edit report text, and check the report and code for consistency.
+
+The project plan, the three methods and the experimental design were decided by the team. The AI assistant did not produce any data or results: every number in this report comes from running our own code on the official DDI 2013 corpus and scoring it with our shared evaluation script. (Qwen2.5-1.5B, used in Section 3.4, is one of the models we evaluated, not an assistant.)
+
+We reviewed all AI-assisted code and text. Every reported number is checked against the evaluation script by `eval/check_master.py`, the code is covered by 173 unit tests, and every reference was checked against its source page. The team takes full responsibility for the content of this report and the submitted code.
