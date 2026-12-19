@@ -9,7 +9,8 @@ Outputs:
   preds/classical_<model>_<strategy>.csv
   results/classical/best_configs.json   chosen setting + CV F1 per model
   results/classical/timing.json         training / prediction time per model
-  results/classical/models/             fitted model + feature builder (git-ignored)
+  results/classical/models/             fitted model + feature builder (kept in git:
+                                        demo.py loads them for live inference)
 
 Run from the repo root:  .venv/bin/python methods/classical/final_train.py
 """

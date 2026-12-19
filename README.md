@@ -14,7 +14,7 @@ We compare three families of methods on the DDI Extraction 2013 corpus (classify
 
 | What | Where |
 |---|---|
-| Project demo (no setup, no data, plain Python 3) | `python demo.py` |
+| Project demo, no input needed: live inference with our three trained classical models (LogReg, Linear SVM, XGBoost) on sample sentences, then a guided tour of all results | `python demo.py` (needs `pip install -r methods/classical/requirements.txt`) |
 | All unit tests of the team (173) | `python -m unittest tests/test_ddi_project.py -v` |
 | Full report content | `docs/report/report_content.md` |
 | Every reported number | `results/master_results.csv` |
@@ -35,7 +35,7 @@ python eval/evaluate.py preds/                           # score every saved run
 ## Repository structure
 
 ```
-demo.py                 standalone guided tour of the project
+demo.py                 project demo: live inference with the trained classical models + guided tour
 tests/                  test_ddi_project.py: all 173 unit tests in one file
 data/
   raw/                  official DDI 2013 XML (DDICorpus/) and the BigBio copy used for checks; never edited

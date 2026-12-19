@@ -469,7 +469,7 @@ The LLM's output validity was 97.4% (zero-shot), 97.2% (few-shot) and 100% (fine
 
 ```
 ddi-three-lenses/
-├── demo.py                  standalone guided tour of the project (plain Python, no data needed)
+├── demo.py                  project demo: live inference with the trained classical models + guided tour
 ├── tests/test_ddi_project.py   all 173 unit tests of the team in one file
 ├── data/
 │   ├── raw/DDICorpus/       official DDI 2013 XML (input, never edited)
@@ -499,11 +499,11 @@ Each method folder has a README with its files and exact commands. Start from `r
 
 ## Appendix B: User manual: setting up the environment and running the code
 
-**1. See the project without setup**
+**1. Run the project demo** (no input needed; install the classical requirements from step 2 first)
 ```
 python demo.py
 ```
-This needs only Python 3, with no packages, data or models.
+Part 1 loads our three trained classical models (Logistic Regression, Linear SVM and XGBoost, in `results/classical/models/`) and runs the full classical pipeline (placeholders, scispaCy parse, features, each model's prediction with its probability or SVM score) on sample sentences built into the file: real test sentences with their gold labels and new sentences. Part 2 is a guided tour of the whole project with the saved predictions of all three methods. Nothing is trained and no GPU is needed. The transformer and LLM are not run live because their weights are not in the repository.
 
 **2. Environment** (Python 3.12; a virtual environment is recommended)
 ```

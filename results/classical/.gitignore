@@ -1,1 +1,5 @@
-models/
+models/*
+# the three trained classical models are kept: demo.py loads them for live inference
+!models/logreg_weighted.pkl
+!models/linsvm_weighted.pkl
+!models/xgboost_weighted.pkl

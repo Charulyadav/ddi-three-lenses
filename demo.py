@@ -1,17 +1,31 @@
 #!/usr/bin/env python3
 """Three Lenses on Drug-Drug Interaction Extraction: project demo.
 
-    python demo.py
+    python demo.py            (from the repository root, in the project environment)
 
-A guided tour of the whole project. This file is self-contained: it needs only Python 3 (standard
-library), no dataset, no trained models, no internet and no extra packages. The examples and
-numbers it shows are stored in the DEMO_DATA block below; they were taken from the project's
-saved results (real test sentences and the saved predictions of all three methods).
+No input is needed. The demo has two parts:
 
-The file never reads any other file, so it can be copied and run anywhere on its own.
+  Part 1, live inference: loads our three trained classical models (Logistic Regression, Linear
+  SVM and XGBoost, saved in results/classical/models/) and runs the full pipeline on the sample
+  sentences in SAMPLES below: drug placeholders -> scispaCy dependency parse -> features -> each
+  model's prediction with its probability (or SVM score). Nothing is trained and no GPU is needed; the sample
+  set mixes real test sentences (with their gold label) and new sentences written for the demo.
+  Setup: the classical requirements (pip install -r methods/classical/requirements.txt).
+
+  Part 2, guided tour: the whole project in one screen (task, pipeline, examples where the three
+  methods differ, results, learning curve, hard cases, findings). It uses only the standard library;
+  its examples and numbers are stored in the DEMO_DATA block below, taken from the project's saved
+  results (real test sentences and the saved predictions of all three methods).
+
+The transformer and LLM are not run live: their trained weights (hundreds of MB to several GB) are
+not part of the repository, and fine-tuning them needs a GPU. Their saved predictions are shown in
+Part 2. If the classical packages are missing, Part 1 says how to install them and Part 2 still runs.
 (For the team: the DEMO_DATA block is refreshed from the repository by tools/build_demo_data.py.)
 """
+import os
+import pickle
 import sys
+import warnings
 
 # Print UTF-8 on every platform. Without this, the box-drawing and arrow characters crash on
 # Windows when the output is redirected (python demo.py > out.txt) or the console is not UTF-8.
@@ -277,7 +291,7 @@ def show_pair(ex, title=None):
 def tour(d):
     """Print the whole guided tour (task, pipeline, examples, results, learning curve, hard cases, findings) from d."""
     print("=" * 78)
-    print("  THREE LENSES ON DRUG-DRUG INTERACTION EXTRACTION: guided tour")
+    print("  PART 2: THREE LENSES ON DRUG-DRUG INTERACTION EXTRACTION, guided tour")
     print("  Classical ML (Pavani) · fine-tuned transformers (Charul) · LLMs (Tejas)")
     print("  All examples are real test sentences; predictions are the saved outputs of each method.")
     print("=" * 78)
@@ -352,7 +366,180 @@ def tour(d):
     print("=" * 78)
 
 
+# --------------------------------------------------------------------------
+# Part 1: live inference with the three trained classical models
+# --------------------------------------------------------------------------
+REPO = os.path.dirname(os.path.abspath(__file__))
+CLASSICAL = os.path.join(REPO, "methods", "classical")
+MODEL_DIR = os.path.join(REPO, "results", "classical", "models")
+# (file, display name, test micro F1 from results/master_results.csv); all use class weighting
+CLASSICAL_MODELS = [
+    ("logreg_weighted.pkl", "Logistic Regression", 0.648),
+    ("linsvm_weighted.pkl", "Linear SVM", 0.665),
+    ("xgboost_weighted.pkl", "XGBoost", 0.671),
+]
+
+# Sample inputs: the sentence, the two target drugs, and any other drug mentions in it (these become
+# DRUG0, as in the dataset). "gold" is the annotated label for real test sentences, None for new ones.
+SAMPLES = [
+    {"source": "test set, DDI-DrugBank.d645.s4", "gold": "mechanism",
+     "sentence": "Terbinafine decreases the clearance of caffeine by 19%.",
+     "drug1": "Terbinafine", "drug2": "caffeine", "others": []},
+    {"source": "test set, DDI-DrugBank.d716.s2", "gold": "effect",
+     "sentence": "Mazindol may reduce the effects of guanethidine (Ismelin).",
+     "drug1": "Mazindol", "drug2": "guanethidine", "others": ["Ismelin"]},
+    {"source": "test set, DDI-DrugBank.d776.s27", "gold": "advise",
+     "sentence": "The combined use of fluconazole with cisapride is contraindicated.",
+     "drug1": "fluconazole", "drug2": "cisapride", "others": []},
+    {"source": "test set, DDI-DrugBank.d636.s0", "gold": "int",
+     "sentence": "Some anticonvulsants may interact with Mephenytoin.",
+     "drug1": "anticonvulsants", "drug2": "Mephenytoin", "others": []},
+    {"source": "test set, DDI-DrugBank.d645.s8", "gold": "negative",
+     "sentence": "Terbinafine clearance is unaffected by cyclosporine.",
+     "drug1": "Terbinafine", "drug2": "cyclosporine", "others": []},
+    {"source": "test set, DDI-DrugBank.d695.s1 (negation)", "gold": "advise",
+     "sentence": "Combination therapy with Cerezyme (imiglucerase) and ZAVESCA is not indicated.",
+     "drug1": "Cerezyme", "drug2": "ZAVESCA", "others": ["imiglucerase"]},
+    {"source": "test set, DDI-DrugBank.d750.s0 ('int' vs 'effect')", "gold": "int",
+     "sentence": "Concomitant use of alcohol with phentermine hydrochloride may result in an adverse drug interaction.",
+     "drug1": "alcohol", "drug2": "phentermine hydrochloride", "others": []},
+    {"source": "new sentence written for the demo", "gold": None,
+     "sentence": "Ketoconazole markedly increases the plasma concentrations of midazolam.",
+     "drug1": "Ketoconazole", "drug2": "midazolam", "others": []},
+    {"source": "new sentence written for the demo", "gold": None,
+     "sentence": "Patients receiving warfarin should avoid aspirin because of the risk of bleeding.",
+     "drug1": "warfarin", "drug2": "aspirin", "others": []},
+]
+
+
+def make_placeholder(sentence, drug1, drug2, others=()):
+    """Replace the target drugs with DRUG1 / DRUG2 and the other drug mentions with DRUG0.
+
+    Same output as data/build_instances.py (each tag padded with spaces, whitespace collapsed); each
+    mention is matched at its first occurrence that does not overlap an already placed drug.
+    """
+    spans = []
+
+    def place(name, tag):
+        """Find the first free occurrence of name in the sentence and record it under tag."""
+        start = 0
+        while True:
+            i = sentence.find(name, start)
+            if i < 0:
+                raise ValueError(f"drug '{name}' not found in: {sentence}")
+            j = i + len(name)
+            if all(j <= a or i >= b for a, b, _ in spans):
+                spans.append((i, j, tag))
+                return
+            start = i + 1
+
+    place(drug1, "DRUG1")
+    place(drug2, "DRUG2")
+    for name in others:
+        place(name, "DRUG0")
+    out, pos = [], 0
+    for i, j, tag in sorted(spans):
+        out.append(sentence[pos:i])
+        out.append(f" {tag} ")
+        pos = j
+    out.append(sentence[pos:])
+    return " ".join("".join(out).split())
+
+
+def load_classical():
+    """Load the three trained classical models (each with its fitted feature builder) and the parser.
+
+    Returns (models, nlp, doc_to_row), where models is a list of (name, test F1, model, feature
+    builder), or None after printing what is missing.
+    """
+    try:
+        sys.path.insert(0, CLASSICAL)
+        from preprocess import doc_to_row, load_nlp  # the project's own preprocessing code
+        import features  # noqa: F401  (needed to unpickle the feature builders)
+    except ImportError as e:
+        print(f"  Skipped: a package is missing ({e.name}). Install the classical requirements first:")
+        print("    pip install -r methods/classical/requirements.txt")
+        return None
+    missing = [f for f, _, _ in CLASSICAL_MODELS if not os.path.exists(os.path.join(MODEL_DIR, f))]
+    if missing:
+        print(f"  Skipped: trained model(s) not found in {os.path.relpath(MODEL_DIR, REPO)}: {', '.join(missing)}")
+        print("  They are created by  python methods/classical/final_train.py")
+        return None
+    try:
+        warnings.filterwarnings("ignore", category=FutureWarning)  # a harmless spaCy notice
+        nlp = load_nlp()
+    except OSError:
+        print("  Skipped: the scispaCy model en_core_sci_sm is not installed. Install it with")
+        print("    pip install -r methods/classical/requirements.txt")
+        return None
+    models = []
+    for fname, name, f1 in CLASSICAL_MODELS:
+        with open(os.path.join(MODEL_DIR, fname), "rb") as f:
+            saved = pickle.load(f)  # our own files, written by methods/classical/final_train.py
+        models.append((name, f1, saved["model"], saved["features"]))
+    return models, nlp, doc_to_row
+
+
+def predict(model, X):
+    """Return (predicted label, confidence text) of one model for a one-row feature matrix X.
+
+    Logistic Regression and XGBoost give a class probability; the Linear SVM gives a decision score
+    (distance from the class boundary), since it has no probabilities.
+    """
+    if hasattr(model, "predict_proba"):
+        scores = model.predict_proba(X)[0]
+        i = int(scores.argmax())
+        return LABELS[i], f"probability {scores[i]:.2f}"
+    scores = model.decision_function(X)[0]
+    i = int(scores.argmax())
+    return LABELS[i], f"score {scores[i]:+.2f}"
+
+
+def live_inference():
+    """Part 1: load the three trained classical models and classify every sentence in SAMPLES, step by step."""
+    print("=" * 78)
+    print("  PART 1: LIVE INFERENCE with our three trained classical models")
+    print("  Each sample goes through the full pipeline; nothing is trained, no GPU needed.")
+    print("=" * 78)
+    loaded = load_classical()
+    if loaded is None:
+        return
+    models, nlp, doc_to_row = loaded
+    print(f"  Loaded from {os.path.relpath(MODEL_DIR, REPO)}/:")
+    for (name, f1, model, fb), (fname, _, _) in zip(models, CLASSICAL_MODELS):
+        print(f"    {name:20s} {fname:22s} test micro F1 {f1:.3f}")
+    print(f"  Features: {len(models[0][3].feature_names()):,} (TF-IDF, dependency path, trigger words, distances)")
+    right = {name: 0 for name, _, _, _ in models}
+    n_gold = 0
+    for k, ex in enumerate(SAMPLES, 1):
+        ph = make_placeholder(ex["sentence"], ex["drug1"], ex["drug2"], ex["others"])
+        row = doc_to_row(nlp(ph))
+        rule(f"Sample {k}: {ex['source']}")
+        print(f"    input              \"{ex['sentence']}\"")
+        print(f"    pair               {ex['drug1']} + {ex['drug2']}")
+        print(f"    1 placeholders     {ph}")
+        print(f"    2 dependency path  {' '.join(row['dep_path']) or '(none)'}")
+        X = models[0][3].transform([row])
+        print(f"    3 features         {X.nnz} of {X.shape[1]:,} are non-zero")
+        print("    4 predictions")
+        n_gold += bool(ex["gold"])
+        for name, _, model, fb in models:
+            pred, conf = predict(model, fb.transform([row]))
+            mark = ""
+            if ex["gold"]:
+                right[name] += pred == ex["gold"]
+                mark = "✓" if pred == ex["gold"] else "✗"
+            print(f"        {name:20s} {pred.upper():10s} {conf:18s} {mark}")
+        print(f"    gold               {ex['gold'].upper() if ex['gold'] else '(new sentence, no gold label)'}")
+    print(f"\n  Correct on the {n_gold} test sentences above: "
+          + ", ".join(f"{name} {n}/{n_gold}" for name, n in right.items()))
+    print("  The misses are the weak spots discussed in Part 2: negation ('is not indicated') and the")
+    print("  'int' vs 'effect' confusion.")
+
+
 if __name__ == "__main__":
     if DEMO_DATA is None:
         sys.exit("DEMO_DATA is empty: the team fills it with  python tools/build_demo_data.py")
+    live_inference()
+    print()
     tour(DEMO_DATA)
